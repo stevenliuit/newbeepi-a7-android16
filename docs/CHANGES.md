@@ -181,7 +181,7 @@ U-Boot 会把 `logo.bmp`/`logo_kernel.bmp` 以及选定的显示模式（`video,
 
 * 鼠标光标问题不是软件故障：2.4G 飞鼠键盘（`YYKQ Mouse`/`YYKQ Keyboard`）暴露了 MOUSE 输入设备，
   Android 检测到鼠标即显示指针；15 秒无操作会淡出（`PointerController`）。
-* 以上 bootanimation 改动**尚未编译进固件**（截至最近固件 build13）。
+* 以上 bootanimation 改动已编译进 **build14**（`update-newbeepi-a7-android16-tv-20261224-000739.img`）。
 
 ---
 
