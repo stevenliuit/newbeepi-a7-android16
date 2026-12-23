@@ -1,0 +1,25 @@
+# RKNN / RKNPU device and vendor HAL domain
+# The SDK's RKNN runtime opens /dev/rknpu directly via librknnrt; the legacy
+# vendor.rknn.hal domain is still defined so rknn_server's property access
+# reference is backed by a real type.
+type rknpu_device, dev_type;
+
+type vendor_rknn_hal, domain;
+type vendor_rknn_hal_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(vendor_rknn_hal)
+
+# NPU device access for the vendor RKNN HAL domain
+allow vendor_rknn_hal rknpu_device:dir r_dir_perms;
+allow vendor_rknn_hal rknpu_device:chr_file rw_file_perms;
+allow vendor_rknn_hal gpu_device:dir r_dir_perms;
+allow vendor_rknn_hal gpu_device:chr_file rw_file_perms;
+set_prop(vendor_rknn_hal, vendor_rknn_prop);
+get_prop(vendor_rknn_hal, vendor_rknn_prop);
+
+# RKNN runtime (librknnrt.so) is called directly from applications
+allow appdomain rknpu_device:dir r_dir_perms;
+allow appdomain rknpu_device:chr_file rw_file_perms;
+allow shell rknpu_device:dir r_dir_perms;
+allow shell rknpu_device:chr_file rw_file_perms;
+allow hal_neuralnetworks rknpu_device:dir r_dir_perms;
+allow hal_neuralnetworks rknpu_device:chr_file rw_file_perms;

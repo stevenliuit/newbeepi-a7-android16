@@ -1,0 +1,92 @@
+diff --git a/res/values-zh-rCN/strings.xml b/res/values-zh-rCN/strings.xml
+index a948529..2b5c04b 100644
+--- a/res/values-zh-rCN/strings.xml
++++ b/res/values-zh-rCN/strings.xml
+@@ -4475,9 +4475,9 @@
+     <string name="usb_file_transfer_title" msgid="2261577861371481478">"文件传输选项"</string>
+     <string name="usb_pref" msgid="8521832005703261700">"USB"</string>
+     <string name="usb_preference" msgid="5084550082591493765">"USB 偏好设置"</string>
+-    <string name="usb_control_title" msgid="1946791559052157693">"USB 受控于："</string>
+-    <string name="usb_control_host" msgid="7404215921555021871">"已连接的设备"</string>
+-    <string name="usb_control_device" msgid="527916783743021577">"本机"</string>
++    <string name="usb_control_title" msgid="1946791559052157693">USB 模式</string>
++    <string name="usb_control_host" msgid="7404215921555021871">USB Host 模式</string>
++    <string name="usb_control_device" msgid="527916783743021577">设备 / ADB 模式</string>
+     <string name="usb_switching" msgid="3654709188596609354">"正在切换…"</string>
+     <string name="usb_switching_failed" msgid="5721262697715454137">"无法切换"</string>
+     <string name="usb_summary_charging_only" msgid="678095599403565146">"为此设备充电"</string>
+@@ -6056,4 +6056,6 @@
+     <string name="aipq_on">已开启</string>
+     <string name="aipq_off">已关闭</string>
+     <!-- ==========rk code end========== -->
++    <string name="usb_mode_host">USB Host 模式</string>
++    <string name="usb_mode_device">ADB / 设备模式</string>
+ </resources>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 5ec6618..2771174 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -11006,13 +11006,13 @@
+ 
+     <!-- The title used in USB Preferences which lets the user select whether USB
+          should be in host or device mode. -->
+-    <string name="usb_control_title">USB controlled by</string>
++    <string name="usb_control_title">USB mode</string>
+     <!-- The option in USB Preferences for selecting USB to be in host mode. This allows
+          the user to connect peripherals such as a mouse or flash drive to the device. -->
+-    <string name="usb_control_host">Connected device</string>
++    <string name="usb_control_host">USB Host mode</string>
+     <!-- The option in USB Preferences for selecting USB to be in device mode. This allows
+          the device to provide services such as file transfer or tethering to another device. -->
+-    <string name="usb_control_device">This device</string>
++    <string name="usb_control_device">Device / ADB mode</string>
+     <!-- The summary text that appears under a USB control option while it is in the process of
+          switching control or power. -->
+     <string name="usb_switching">Switching\u2026</string>
+@@ -15029,4 +15029,6 @@
+     <string name="aipq_on">On</string>
+     <string name="aipq_off">Off</string>
+     <!-- ==========rk code end========== -->
++    <string name="usb_mode_host">USB Host mode</string>
++    <string name="usb_mode_device">ADB / Device mode</string>
+ </resources>
+diff --git a/src/com/android/settings/connecteddevice/usb/ConnectedUsbDeviceUpdater.java b/src/com/android/settings/connecteddevice/usb/ConnectedUsbDeviceUpdater.java
+index 221aab5..38a7aa6 100644
+--- a/src/com/android/settings/connecteddevice/usb/ConnectedUsbDeviceUpdater.java
++++ b/src/com/android/settings/connecteddevice/usb/ConnectedUsbDeviceUpdater.java
+@@ -16,6 +16,7 @@
+ package com.android.settings.connecteddevice.usb;
+ 
+ import static android.hardware.usb.UsbPortStatus.DATA_ROLE_DEVICE;
++import static android.hardware.usb.UsbPortStatus.DATA_ROLE_HOST;
+ import static android.hardware.usb.UsbPortStatus.POWER_ROLE_SINK;
+ import static android.hardware.usb.UsbPortStatus.POWER_ROLE_SOURCE;
+ 
+@@ -59,9 +60,9 @@ public class ConnectedUsbDeviceUpdater {
+                 if (connected) {
+                     mUsbPreference.setSummary(getSummary(dataRole == DATA_ROLE_DEVICE
+                                     ? functions : UsbManager.FUNCTION_NONE, powerRole));
+-                    mDevicePreferenceCallback.onDeviceAdded(mUsbPreference);
+                 } else {
+-                    mDevicePreferenceCallback.onDeviceRemoved(mUsbPreference);
++                    mUsbPreference.setSummary(dataRole == DATA_ROLE_HOST
++                            ? R.string.usb_mode_host : R.string.usb_mode_device);
+                 }
+             };
+ 
+@@ -95,6 +96,7 @@ public class ConnectedUsbDeviceUpdater {
+         mUsbPreference.setTitle(R.string.usb_pref);
+         mUsbPreference.setIcon(R.drawable.ic_usb);
+         mUsbPreference.setKey(PREF_KEY);
++        mUsbPreference.setSummary(R.string.usb_mode_device);
+         mUsbPreference.setDisabledByAdmin(
+                 checkIfUsbDataSignalingIsDisabled(context, UserHandle.myUserId()));
+         mUsbPreference.setOnPreferenceClickListener((Preference p) -> {
+@@ -108,6 +110,7 @@ public class ConnectedUsbDeviceUpdater {
+             return true;
+         });
+ 
++        mDevicePreferenceCallback.onDeviceAdded(mUsbPreference);
+         forceUpdate();
+     }
+ 

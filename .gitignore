@@ -1,0 +1,7 @@
+# Generated / downloaded files (never commit these)
+overlay/device/rockchip/rk3576/rk3576_newbeepi_a7_tv/gapps/**/*.apk
+overlay/device/rockchip/rk3576/rk3576_newbeepi_a7_tv/gapps/Android.bp
+overlay/device/rockchip/rk3576/rk3576_newbeepi_a7_tv/gapps/gapps.mk
+*.img
+*.log
+*.tar.gz

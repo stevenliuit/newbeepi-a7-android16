@@ -1,0 +1,10 @@
+// Source-built equivalent of MindTheGapps' ATVOverlay.apk (com.mtg.atvoverlay).
+// Built from source because a prebuilt_etc cannot install into <partition>/overlay,
+// and static RROs are only loaded from the partition overlay directory.
+runtime_resource_overlay {
+    name: "GappsATVOverlay",
+    manifest: "AndroidManifest.xml",
+    resource_dirs: ["res"],
+    product_specific: true,
+    sdk_version: "current",
+}

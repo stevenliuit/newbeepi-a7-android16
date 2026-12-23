@@ -1,0 +1,23 @@
+# RK3576 NewBeePi A7 sysfs contexts
+# RK3576 vendor dtsi devices are under /devices/platform/<dev> (no /soc/ level)
+genfscon sysfs /devices/platform/2ac40000.i2c/i2c-1/1-0023/rk805-pwrkey.3.auto/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/2ac40000.i2c/i2c-1/1-0023/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/2602e000.syscon/2602e000.syscon:usb2-phy@0/extcon u:object_r:sysfs_extcon:s0
+genfscon sysfs /devices/platform/2602e000.syscon/2602e000.syscon:usb2-phy@0/uevent u:object_r:sysfs_extcon:s0
+genfscon sysfs /devices/platform/2602e000.syscon/2602e000.syscon:usb2-phy@2000/extcon u:object_r:sysfs_extcon:s0
+genfscon sysfs /devices/platform/2602e000.syscon/2602e000.syscon:usb2-phy@2000/uevent u:object_r:sysfs_extcon:s0
+genfscon sysfs /devices/platform/2a220000.ethernet/net/eth0 u:object_r:sysfs_net:s0
+genfscon sysfs /devices/platform/2a230000.ethernet/net/eth1 u:object_r:sysfs_net:s0
+genfscon sysfs /devices/platform/2a310000.mmc/mmc_host/mmc1 u:object_r:sysfs_mmc:s0
+genfscon sysfs /devices/platform/2a310000.mmc/mmc_host/mmc1/mmc1:0001/mmc1:0001:1/net/wlan0 u:object_r:sysfs_net:s0
+genfscon sysfs /devices/platform/2a310000.mmc/mmc_host/mmc1/mmc1:0001/mmc1:0001:2/net/wlan0 u:object_r:sysfs_net:s0
+genfscon sysfs /devices/platform/2a310000.mmc/mmc_host/mmc1/mmc1:0001/mmc1:0001:2/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/2a330000.mmc/mmc_host/mmc0 u:object_r:sysfs_mmc:s0
+genfscon sysfs /devices/platform/2a2d0000.ufs/host0/target0:0:0/0:0:0:0/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/2a2d0000.ufs/host0/target0:0:0/0:0:0:1/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/2a2d0000.ufs/host0/target0:0:0/0:0:0:2/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/2a2d0000.ufs/host0/target0:0:0/0:0:0:3/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/27da0000.hdmi/extcon u:object_r:sysfs_extcon:s0
+genfscon sysfs /devices/platform/27da0000.hdmi/uevent u:object_r:sysfs_extcon:s0
+genfscon sysfs /class/usb_role u:object_r:sysfs_usb:s0
+genfscon sysfs /devices/platform/23000000.usb/23000000.usb-role-switch u:object_r:sysfs_usb:s0

@@ -1,0 +1,72 @@
+diff --git a/recovery_utils/roots.cpp b/recovery_utils/roots.cpp
+index 0d17b4c..3050a10 100644
+--- a/recovery_utils/roots.cpp
++++ b/recovery_utils/roots.cpp
+@@ -17,6 +17,7 @@
+ #include "recovery_utils/roots.h"
+ 
+ #include <fcntl.h>
++#include <algorithm>
+ #include <stdint.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -358,7 +359,9 @@ int format_volume(const std::string& volume, const std::string& directory,
+   // let vold do the formatting on boot for metadata encrypted devices, except
+   // when user specified a new fstype. Because init formats /data according
+   // to fstab, it's difficult to override the fstab in init.
+-  if (!v->metadata_key_dir.empty() && length == 0 && new_fstype.empty()) {
++  // Disabled for RK3576 eMMC: BLKSECDISCARD in wipe_block_device can hang
++  // indefinitely on this controller/firmware. Fall through to make_f2fs.
++  if (false && !v->metadata_key_dir.empty() && length == 0 && new_fstype.empty()) {
+     android::base::unique_fd fd(open(v->blk_device.c_str(), O_RDWR));
+     if (fd == -1) {
+       PLOG(ERROR) << "format_volume: failed to open " << v->blk_device;
+@@ -426,21 +429,29 @@ int format_volume(const std::string& volume, const std::string& directory,
+ 
+   if (v->mount_point == "/frp") {
+     LOG(INFO) << "format_volume for: fs_type: " << v->fs_type <<  "blk_device: " << v->blk_device << "mount_point: " <<  v->mount_point;
+-    int fd = open((v->blk_device).c_str(), O_WRONLY);
+-    if (fd < 0){
+-        LOG(ERROR) << "format_volume: failed to open :  " <<  v->blk_device;
++    android::base::unique_fd fd(open((v->blk_device).c_str(), O_WRONLY));
++    if (fd == -1) {
++        PLOG(ERROR) << "format_volume: failed to open : " << v->blk_device;
+         return -1;
+     }
+-    uint64_t len = get_block_device_size(fd);
++    uint64_t len = get_block_device_size(fd.get());
+     LOG(INFO) << "format_volume:len: " << len;
+-    if(wipe_block_device(fd,len) == 0 ) {
+-        LOG(INFO) << "format_volume: success to format : " << v->blk_device;
+-        return 0;
+-    }
+-    else{
+-        LOG(ERROR) << "format_volume: fail to format : " <<  v->blk_device;
++    // RK3576 eMMC: discard/secure-discard can hang in mmc_poll_for_busy.
++    // The FRP partition is only 512 KiB, so zero it directly instead.
++    char zeros[4096] = {};
++    uint64_t done = 0;
++    while (done < len) {
++      size_t chunk = static_cast<size_t>(std::min<uint64_t>(sizeof(zeros), len - done));
++      ssize_t n = TEMP_FAILURE_RETRY(write(fd.get(), zeros, chunk));
++      if (n <= 0) {
++        PLOG(ERROR) << "format_volume: failed to zero " << v->blk_device;
+         return -1;
++      }
++      done += static_cast<uint64_t>(n);
+     }
++    fsync(fd.get());
++    LOG(INFO) << "format_volume: success to format : " << v->blk_device;
++    return 0;
+   }
+ 
+   // Has to be f2fs because we checked earlier.
+@@ -448,6 +459,8 @@ int format_volume(const std::string& volume, const std::string& directory,
+   static constexpr int kSectorSize = 4096;
+   std::vector<std::string> make_f2fs_cmd = {
+     "/system/bin/make_f2fs",
++    "-t",
++    "0",
+     "-g",
+     "android",
+   };

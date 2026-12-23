@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NewBeePi A7 TV: default runtime permissions for Google TV components.
+
+  Google Assistant (com.google.android.katniss) needs RECORD_AUDIO; on a certified Google TV
+  device this is granted during the setup wizard. The MindTheGapps default-atv-permissions.xml
+  does not include it, so without this exception Assistant refuses to start voice interaction
+  ("#launchVoiceInteraction not allowed to record audio") and fails trying to launch its
+  non-exported permission request activity.
+-->
+<exceptions>
+    <exception package="com.google.android.katniss">
+        <permission name="android.permission.RECORD_AUDIO" fixed="false" />
+    </exception>
+</exceptions>

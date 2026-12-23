@@ -1,0 +1,194 @@
+# 修改说明 / Change log by topic
+
+每一项修改都标注了位置（`overlay/...` 表示新增/覆盖文件，`patches/...` 表示 git patch）。
+
+---
+
+## 1. 板级支持（RK3576 NewBeePi A7）
+
+**位置**：`overlay/device/rockchip/rk3576/`（整目录均为新增，SDK 中没有）
+
+* `device/rockchip/rk3576/BoardConfig.mk`、`device.mk`、`init.rk3576.rc`、`init.gki.rc`、
+  `overlay/`（默认壁纸、power_profile）、`overlay_vendor/`（`RkFwResOverlay_rk3576`）、
+  `sepolicy_vendor/`、`bluetooth/`、`package_performance.xml`、`public.libraries.txt`、
+  `wake_lock_filter.xml`。
+* 两个产品目录：
+  * `rk3576_newbeepi_a7/` — 平板。
+  * `rk3576_newbeepi_a7_tv/` — Android TV：`TARGET_BOARD_PLATFORM_PRODUCT := atv`、
+    `PRODUCT_CHARACTERISTICS := tv`、`BOARD_USE_ROCKCHIP_ATV_AUDIO_POLICY := false`、
+    `PRODUCT_LOCALES := zh_CN en_US`、`persist.sys.locale=zh-CN`、
+    `persist.sys.timezone=Asia/Shanghai`、`persist.vendor.usb_mode=device` 等。
+* 默认语言 `zh-CN`、时区 `Asia/Shanghai` 在两个产品中都设置。
+
+---
+
+## 2. USB OTG 角色切换（Device/ADB ↔ Host）
+
+**目标**：OTG0 默认作为设备（ADB 可用）；可在 TV 设置中切到 Host（U 盘/键鼠/麦克风），
+重启后保持上次模式；框架 `UsbPortStatus` 与真实内核状态一致。
+
+| 位置 | 修改 |
+|---|---|
+| `patches/kernel-6.12.patch` | `arch/arm64/boot/dts/rockchip/rk3576-newbeepi-a7.dts`：DWC3 OTG 配 `usb-role-switch`、`role-switch-default-mode = "peripheral"`、`allow_userspace_control`、`u2phy0_otg` 的 `vbus-supply = <&vcc5v0_host>`；`drivers/usb/dwc3/drd.c` 放开角色切换 |
+| `patches/hardware_rockchip_usb_usb.patch` | `Usb.cpp`（+140 行）：切角色后轮询内核 `usb_role` sysfs 直到生效再通知框架；正确上报 `UsbPortStatus`（`power_role/data_role/current_mode`）；持久化 `persist.vendor.usb_mode`，开机按持久化值恢复角色 |
+| `patches/packages_apps_TvSettings.patch` + `overlay/packages/apps/TvSettings/...` | 新增 `UsbModeFragment`（`Settings/src/com/android/tv/settings/system/UsbModeFragment.java`）与 `res/xml/usb_mode.xml`，在 `device.xml` / `device_two_panel.xml` 加入口；声明并白名单 `MANAGE_USB` 权限；新的中英文字符串 |
+| `patches/packages_apps_Settings.patch` | `ConnectedUsbDeviceUpdater`：USB 偏好项常驻显示当前 USB 模式摘要（Host / Device），不再因未连接设备而隐藏；文案统一为 "USB Host mode / Device / ADB mode" |
+| `patches/device_rockchip_common.patch` | `sepolicy/vendor/hal_usb_impl.te`（sysfs 读写）、`init.te`（`sysfs_usb`）、`property_contexts`（`persist.vendor.usb_mode`）、`rootdir/ueventd.rockchip.rc` |
+
+验证：Device 模式 ADB 可用、`vcc5v0_host=disabled`；切 Host 后 `role=host`、
+`vcc5v0_host` 使能 5V、xHCI 初始化、`dumpsys usb` 显示 `dfp/source/host`；重启后保持 Host；
+切回 Device 后 ADB 恢复。
+
+---
+
+## 3. Recovery / 恢复出厂（eMMC discard 卡死修复）
+
+**现象**：RK3576 eMMC 上 `BLKSECDISCARD` / `f2fs trim` 会卡在 `mmc_poll_for_busy`；
+另外原厂 `misc.img` 里写死了 `boot-recovery --wipe_all`，整包刷机后每次开机都会进 recovery。
+
+| 位置 | 修改 |
+|---|---|
+| `patches/device_rockchip_common.patch` (`mkimage.sh`, `mkimage_ab.sh`) | 打包 `misc.img` 时优先使用全零的 `rkst/Image/misc_data.img`（没有才回退 `misc.img`），不再带 BCB |
+| `patches/bootable_recovery.patch` (`recovery_utils/roots.cpp`) | 禁用 metadata 加密分区的 `wipe_block_device`(`BLKSECDISCARD`) 分支，直接走 `make_f2fs`；`/frp` 用普通写循环清零；`make_f2fs` 增加 `-t 0` 关闭 trim |
+| `patches/system_extras.patch` (`ext4_utils/wipe.cpp`) | `wipe_block_device()` 改为普通写零清掉文件系统头，不再调用 `BLKSECDISCARD`/`BLKDISCARD` |
+| `patches/external_f2fs-tools.patch` (`lib/libf2fs.c`) | 默认 `c.trim = 0`，覆盖 vold / recovery 里的所有 `make_f2fs` 调用路径 |
+
+---
+
+## 4. SELinux / RKNN / 系统框架兼容
+
+* **TV 启动循环修复**：`patches/device_rockchip_common.patch` (`modules/android_sepolicy.mk`) —
+  `SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += device/rockchip/sys_sepolicy/system_ext/private`
+  （原为 `?=` 在 atv 产品下被覆盖/为空，缺少 `magic_boost_service`、`rkbox_management` 规则导致
+  system_ext 服务反复重启）。
+* **RKNN 保持启用**：`modules/rknn.mk` 改为 `rknn_server + librknnrt + librknnrt.vendor`；
+  `sepolicy/rknn/{file_contexts,rknn_server.te}`、新增 `rknpu_device.te`、
+  `rootdir/ueventd.rockchip.rc` `/dev/rknpu 0666`。
+* **AIC8800 蓝牙**：`sepolicy/vendor/hal_bluetooth_default.te` 增加 sysfs/device 读写权限。
+* **TV SystemUI**：`patches/packages_apps_TvSystemUI.patch`
+  `TvSysUIComponent.kt` 增加 `PCModeQSModule::class`（Android 16 ATV Dagger 编译修复）。
+* **ATV 音频策略**：`patches/device_rockchip_common.patch` (`modules/audio.mk`) —
+  仅当 `BOARD_USE_ROCKCHIP_ATV_AUDIO_POLICY != false` 时启用 Rockchip 旧版 ATV audio policy
+  （其 `ATVAudioPolicyManager.cpp` 不兼容 Android 16 的 `AudioPolicyManager`）。
+* **老应用动态广播兼容**：`patches/frameworks_base.patch`
+  `BroadcastController.java` — 动态广播导出标志要求改为按**调用方包名**的 targetSdk 判断
+  （原来按 uid 查 compat，共享 `android.uid.system` 的老应用会被平台包 targetSdk 连累）。
+  修复 Rockchip `MediaCenter`（`targetSdk 28`, `sharedUserId=android.uid.system`）启动即崩
+  `SecurityException: One of RECEIVER_EXPORTED or RECEIVER_NOT_EXPORTED should be specified`，
+  以及 AOSP `Gallery2` 的同类问题。
+* **其它**：`rootdir/init.insmod.cfg` 改为加载 `aic8800_bsp` / `aic8800_btlpm` / `aic8800_fdrv`。
+
+---
+
+## 5. Kernel 6.12
+
+| 位置 | 内容 |
+|---|---|
+| `overlay/kernel-6.12/arch/arm64/boot/dts/rockchip/rk3576-newbeepi-a7.dts` | 新增板级 DTS（从 Linux 6.18 移植并适配 Rockchip 6.12 内核）：VOP2/HDMI、eMMC HS400、USB OTG、WiFi SDIO、风扇、LED、电源/PMIC 等 |
+| `patches/kernel-6.12.patch` | DTS `Makefile` 加入新板、`drivers/usb/dwc3/drd.c` 角色切换、AIC8800 驱动更新（`aic_load_fw` 删除，新增 `aic8800_bsp`/`aic8800_btlpm`，`aic8800_fdrv` USB 等修改） |
+| `overlay/kernel-6.12/kernel/configs/rk3576-newbeepi-a7.config` | 配置片段：AIC8800 WiFi/BT、PWM 风扇、LED 等 |
+| `overlay/kernel-6.12/drivers/net/wireless/rockchip_wlan/aic8800/**` | 新增的驱动源码文件（`aic8800_bsp`、`aic8800_btlpm`、`aic8800_fdrv` 未跟踪源码） |
+| `overlay/kernel-6.12/logo.bmp`, `logo_kernel.bmp` | 新开机 logo（1672x941，24bpp，U-Boot 与内核共用同一张图） |
+
+---
+
+## 6. U-Boot
+
+`overlay/u-boot/`：
+
+* `configs/rk3576-newbeepi-a7_defconfig` — 基于 `rk3576` 的板级 defconfig（DRM logo、HDMI QP、
+  RockUSB/fastboot 等）。
+* `arch/arm/dts/rk3576-newbeepi-a7-u-boot.dtsi` — U-Boot 附加节点（eMMC/SD、UART、PMIC 等）。
+* `dts/upstream/src/arm64/rockchip/rk3576-newbeepi-a7.dts` — U-Boot 控制设备树。
+
+U-Boot 会把 `logo.bmp`/`logo_kernel.bmp` 以及选定的显示模式（`video,hdisplay=1920`、
+`video,vdisplay=1080`、`video,vrefresh=60`、`logo,mode=center`）写入内核 DT，
+内核用同一模式显示 `logo_kernel.bmp`，因此 U-Boot → 内核 logo 是无缝的。
+
+---
+
+## 7. WiFi / Bluetooth（AIC8800）
+
+* `overlay/hardware/aic/firmware/SDIO/aic8800D80/*` — 固件文件（11 个）。
+* `patches/hardware_aic.patch` — `device-aic.mk` 固件目录 `firmware/USB` → `firmware/SDIO`；
+  `aicbt.conf` `BtDeviceNode=/dev/aicbt_dev` → `/dev/ttyS7`。
+* kernel AIC8800 驱动见第 5 节；蓝牙 sepolicy 见第 4 节。
+
+---
+
+## 8. 国内网络默认值（NTP + 联网探测 / captive portal）
+
+**问题**：AOSP 默认用 `time.android.com` 校时、`connectivitycheck.gstatic.com` /
+`www.google.com/generate_204` 做联网探测。国内网络下探测失败 → WiFi 显示"未连接到互联网"，
+且 Android 会把该网络标记为 `NETWORK_SELECTION_DISABLED_NO_INTERNET_PERMANENT`（永久禁用自动连接）。
+
+| 位置 | 内容 |
+|---|---|
+| `overlay/device/rockchip/rk3576/rk3576_newbeepi_a7_tv/overlay/frameworks/base/core/res/res/values/config.xml` | TV：`config_ntpServers` = `ntp.aliyun.com` / `ntp.tencent.com` / `cn.pool.ntp.org` |
+| `patches/device_rockchip_common.patch` (`overlay_vendor/.../values/config.xml`) | 平板（`RkFwResOverlayVendor`）：同样改为国内 NTP |
+| `overlay/device/rockchip/rk3576/overlay_networkstack/` | `NewBeePiNetworkStackOverlay`（RRO，target `com.android.networkstack`）：HTTP/HTTPS 探测 `connect.rom.miui.com/generate_204`，fallback `connectivitycheck.platform.hicloud.com` / `wifi.vivo.com.cn` |
+
+---
+
+## 9. TV 桌面与应用
+
+* 使用 MindTheGapps 的 Google TV 桌面（`com.google.android.tvlauncher`）作为唯一 HOME，
+  AOSP 的 `TvSampleLeanbackLauncher` 与 `TvProvision` 不再编入 TV 产品
+  （见 `rk3576_newbeepi_a7_tv.mk`）。
+* `patches/optional/device_google_atv_launcher.patch`（AOSP 示例桌面显示普通 LAUNCHER 应用）
+  仅作参考保留，当前 TV 构建不使用。
+* 曾自研的 `TvFileManager` 已移除（Play 商店/第三方文件管理器可替代）。
+* TV 产品仍包含 AOSP `Gallery2`、`Music`；`MediaCenter`（Rockchip）由第 4 节的框架补丁修复。
+
+---
+
+## 10. MindTheGapps / Google TV 集成
+
+* `scripts/integrate-gapps.sh` + `scripts/gen_gapps_bp.py`：见 [BUILD.md](BUILD.md) 第 3 节。
+* `overlay/device/rockchip/rk3576/rk3576_newbeepi_a7_tv/gapps/`：
+  * `atv_overlay/` — 源码重建的 `com.mtg.atvoverlay` RRO（target `android`，priority 1337，
+    static），等价于 MindTheGapps 的 `ATVOverlay.apk`：设置默认助理 `com.google.android.katniss`、
+    默认无障碍 `talkback`、默认输入/自动填充/桌面组件等 26 项 framework 资源。
+  * `product/etc/default-permissions/default-atv-permissions.xml` — MindTheGapps 自带。
+  * `product/etc/default-permissions/default-newbeepi-permissions.xml` — **新增**：
+    给 `com.google.android.katniss` 默认授予 `RECORD_AUDIO`（否则 Android 16 上助理拒绝录音，
+    且其权限申请 Activity `exported=false` 从后台进程启动会被拦截，导致"Google 助理用不了"）。
+  * `product/etc/{permissions,sysconfig}`、`system/etc/permissions`、`system_ext/etc/permissions` —
+    MindTheGapps 的 privapp 权限白名单与 sysconfig。
+  * `product/etc/init/gapps.rc` — `setprop ro.com.google.gmsversion 16_202602`。
+
+---
+
+## 11. 开机动画无缝衔接
+
+**问题**：原厂 `bootanimation.zip` 是 543x143 的横向画面（在 1080p 上不缩放、居中显示成很小一条），
+且 `part0` 是纯黑帧、`part1` 从纯黑淡入；SurfaceFlinger 在 ~5.5 s 接管显示时，内核 logo
+被替换成黑帧 → 看起来就是"logo 一闪就没了，第二屏第一帧也闪，没有衔接"。
+
+**修改**：
+
+* `overlay/device/rockchip/rk3576/rk3576_newbeepi_a7_tv/bootanimation.zip`（新，20.5 MB）：
+  * canvas `1920 1080 60`；
+  * `part0`：1920x1080 黑底 + `logo_kernel.bmp` 原尺寸居中（1672x941 @ (124,69)），
+    与内核 logo 像素级一致；`c 1 60 part0` 停留约 1 秒；
+  * `part1`：16 帧交叉淡入到原厂点状动画的稳态首帧（放大到 1600x421 居中）；
+  * `part2/part3/part4`：原厂动画放大到 1600x421 居中（去掉原本的黑屏淡入段）。
+* `patches/device_rockchip_common.patch` (`device.mk`)：atv 分支的 bootanimation
+  改为 `device/rockchip/rk3576/rk3576_newbeepi_a7_tv/bootanimation.zip`。
+* 生成脚本：`scripts/make_bootanimation.py`。
+
+**未修改/待办**：
+
+* 鼠标光标问题不是软件故障：2.4G 飞鼠键盘（`YYKQ Mouse`/`YYKQ Keyboard`）暴露了 MOUSE 输入设备，
+  Android 检测到鼠标即显示指针；15 秒无操作会淡出（`PointerController`）。
+* 以上 bootanimation 改动**尚未编译进固件**（截至最近固件 build13）。
+
+---
+
+## 12. 已知限制
+
+* 板卡无麦克风（ALSA 仅 `rockchip-hdmi`，录音返回 `-ENOSYS`），Google 助理只能文字交互；
+  要语音需外接 USB 麦克风（先切 USB Host 模式，内核已启用 `CONFIG_SND_USB_AUDIO=y`）
+  或蓝牙带麦设备。
+* 设备未通过 Google 认证，Play 商店会提示"设备未认证"。
+* 整包刷机不擦 `/data`，旧应用和设置会保留；恢复出厂 / 擦除 userdata 才会回到默认设置。

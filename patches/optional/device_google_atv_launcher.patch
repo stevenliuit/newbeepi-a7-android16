@@ -1,0 +1,45 @@
+diff --git a/TvSampleLeanbackLauncher/src/main/java/com/example/sampleleanbacklauncher/apps/LaunchItemsManager.java b/TvSampleLeanbackLauncher/src/main/java/com/example/sampleleanbacklauncher/apps/LaunchItemsManager.java
+index fd68abb..91a9cb6 100644
+--- a/TvSampleLeanbackLauncher/src/main/java/com/example/sampleleanbacklauncher/apps/LaunchItemsManager.java
++++ b/TvSampleLeanbackLauncher/src/main/java/com/example/sampleleanbacklauncher/apps/LaunchItemsManager.java
+@@ -52,6 +52,7 @@ import com.example.sampleleanbacklauncher.notifications.NotificationsContract;
+ 
+ import java.io.FileDescriptor;
+ import java.io.PrintWriter;
++import java.util.ArrayList;
+ import java.util.Date;
+ import java.util.List;
+ import java.util.Map;
+@@ -192,9 +193,30 @@ public class LaunchItemsManager extends Service implements ComponentCallbacks2 {
+         Trace.beginSection("updateAppList");
+         try {
+             final PackageManager packageManager = getPackageManager();
+-            List<ResolveInfo> infos = packageManager.queryIntentActivities(
++            List<ResolveInfo> infos = new ArrayList<>(packageManager.queryIntentActivities(
+                     new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER),
+-                    0);
++                    0));
++            // NewBeePi A7 TV: also surface plain LAUNCHER activities (AOSP Gallery/Music,
++            // DocumentsUI "Files", calculator, ...) so the basic apps are reachable from the
++            // TV home screen with the remote control.
++            final List<ResolveInfo> launcherInfos = packageManager.queryIntentActivities(
++                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
++            final Set<String> seenComponents = new ArraySet<>();
++            for (ResolveInfo info : infos) {
++                if (info.activityInfo != null) {
++                    seenComponents.add(info.activityInfo.packageName + "/"
++                            + info.activityInfo.name);
++                }
++            }
++            for (ResolveInfo info : launcherInfos) {
++                if (info.activityInfo == null) {
++                    continue;
++                }
++                if (seenComponents.add(info.activityInfo.packageName + "/"
++                        + info.activityInfo.name)) {
++                    infos.add(info);
++                }
++            }
+             final Set<LaunchItem> appItems = new ArraySet<>(infos.size());
+             for (ResolveInfo info : infos) {
+ 

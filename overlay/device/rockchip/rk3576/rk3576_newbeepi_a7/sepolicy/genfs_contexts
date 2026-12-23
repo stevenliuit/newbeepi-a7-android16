@@ -1,0 +1,2 @@
+# RK3576 NewBeePi A7 product specific genfs_contexts
+# Board sysfs contexts are defined in device/rockchip/rk3576/sepolicy_vendor/genfs_contexts

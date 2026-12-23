@@ -1,0 +1,54 @@
+diff --git a/ext4_utils/wipe.cpp b/ext4_utils/wipe.cpp
+index 445c973..04410e9 100644
+--- a/ext4_utils/wipe.cpp
++++ b/ext4_utils/wipe.cpp
+@@ -38,37 +38,24 @@
+ #endif
+ 
+ int wipe_block_device(int fd, s64 len) {
+-    u64 range[2];
+-    int ret;
+-
++    (void)len;
+     if (!is_block_device_fd(fd)) {
+         // Wiping only makes sense on a block device.
+         return 0;
+     }
+ 
+-    range[0] = 0;
+-    range[1] = len;
+-    ret = ioctl(fd, BLKSECDISCARD, &range);
+-    if (ret < 0) {
+-        range[0] = 0;
+-        range[1] = len;
+-        ret = ioctl(fd, BLKDISCARD, &range);
+-        if (ret < 0) {
+-            warn("Discard failed\n");
+-            return 1;
+-        } else {
+-            char buf[4096] = {0};
+-
+-            if (!android::base::WriteFully(fd, buf, 4096)) {
+-                warn("Writing zeros failed\n");
+-                return 1;
+-            }
+-            fsync(fd);
+-            warn("Wipe via secure discard failed, used discard instead\n");
+-            return 0;
+-        }
++    // RK3576 eMMC: BLKSECDISCARD/BLKDISCARD can hang indefinitely in
++    // mmc_poll_for_busy. Invalidate the filesystem header with plain writes.
++    if (lseek(fd, 0, SEEK_SET) < 0) {
++        warn("Seek failed\n");
++        return 1;
+     }
+-
++    char buf[4096] = {0};
++    if (!android::base::WriteFully(fd, buf, sizeof(buf))) {
++        warn("Writing zeros failed\n");
++        return 1;
++    }
++    fsync(fd);
+     return 0;
+ }
+ 

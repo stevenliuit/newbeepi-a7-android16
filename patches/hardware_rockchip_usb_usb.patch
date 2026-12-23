@@ -1,0 +1,172 @@
+diff --git a/Usb.cpp b/Usb.cpp
+index 89c28f2..daf5ed0 100644
+--- a/Usb.cpp
++++ b/Usb.cpp
+@@ -41,6 +41,7 @@
+ #include "Usb.h"
+ 
+ using android::base::GetProperty;
++using android::base::SetProperty;
+ using android::base::Trim;
+ 
+ namespace aidl {
+@@ -57,6 +58,28 @@ constexpr char kGadgetNameBackupProp[] = "sys.usb.controller";
+ constexpr char kUsbDataEnablePath[] = "/sys/bus/platform/drivers/dwc3/bind";
+ constexpr char kUsbDataDisablePath[] = "/sys/bus/platform/drivers/dwc3/unbind";
+ 
++static string getUsbRoleSwitchPath() {
++    DIR *dp = opendir("/sys/class/usb_role");
++    if (dp == NULL) {
++        return "";
++    }
++
++    string path;
++    struct dirent *ep;
++    while ((ep = readdir(dp))) {
++        if (ep->d_name[0] == '.') {
++            continue;
++        }
++        string candidate = string("/sys/class/usb_role/") + ep->d_name + "/role";
++        if (access(candidate.c_str(), F_OK) == 0) {
++            path = candidate;
++            break;
++        }
++    }
++    closedir(dp);
++    return path;
++}
++
+ void queryVersionHelper(android::hardware::usb::Usb *usb,
+                         std::vector<PortStatus> *currentPortStatus);
+ 
+@@ -319,6 +342,94 @@ ScopedAStatus Usb::switchRole(const string& in_portName, const PortRole& in_role
+ 
+     ALOGI("filename write: %s role:%s", filename.c_str(), convertRoletoString(in_role).c_str());
+ 
++    string roleSwitchPath = getUsbRoleSwitchPath();
++    bool hasTypecRoleNode = (access(filename.c_str(), F_OK) == 0);
++    if (!roleSwitchPath.empty() && !hasTypecRoleNode) {
++        string targetRole;
++        if (in_role.getTag() == PortRole::dataRole) {
++            if (in_role.get<PortRole::dataRole>() == PortDataRole::HOST) {
++                targetRole = "host";
++            } else if (in_role.get<PortRole::dataRole>() == PortDataRole::DEVICE) {
++                targetRole = "device";
++            }
++        } else if (in_role.getTag() == PortRole::powerRole) {
++            if (in_role.get<PortRole::powerRole>() == PortPowerRole::SOURCE) {
++                targetRole = "host";
++            } else if (in_role.get<PortRole::powerRole>() == PortPowerRole::SINK) {
++                targetRole = "device";
++            }
++        } else if (in_role.getTag() == PortRole::mode) {
++            if (in_role.get<PortRole::mode>() == PortMode::DFP) {
++                targetRole = "host";
++            } else if (in_role.get<PortRole::mode>() == PortMode::UFP) {
++                targetRole = "device";
++            }
++        }
++
++        if (!targetRole.empty()) {
++            // Detach the configfs gadget from the UDC before changing role.
++            // This also clears a stale UDC binding after the controller has
++            // been re-initialized by an earlier host/device transition.
++            WriteStringToFile("none", PULLUP_PATH);
++
++            roleSwitch = WriteStringToFile(targetRole, roleSwitchPath);
++            if (roleSwitch) {
++                SetProperty("persist.vendor.usb_mode", targetRole);
++                if (targetRole == "device") {
++                    // dwc3 re-registers its UDC asynchronously from a workqueue
++                    // after switching back to device mode. Wait for it before
++                    // binding the Android gadget.
++                    string udcPath = string("/sys/class/udc/") + mUDCProp;
++                    for (int i = 0; i < 60; i++) {
++                        if (access(udcPath.c_str(), F_OK) == 0) {
++                            break;
++                        }
++                        usleep(50000);
++                    }
++                    usleep(100000);
++                    if (!WriteStringToFile(mUDCProp, PULLUP_PATH)) {
++                        ALOGE("Failed to bind gadget to UDC %s", mUDCProp.c_str());
++                    }
++                }
++
++                // The kernel role switch can complete asynchronously. Wait until
++                // the role node reports the requested role before notifying the
++                // framework, otherwise UsbPortStatus remains stale and the UI
++                // keeps showing the previous mode.
++                string currentRole;
++                for (int i = 0; i < 60; i++) {
++                    if (!ReadFileToString(roleSwitchPath, &currentRole) ||
++                        Trim(currentRole) == targetRole) {
++                        break;
++                    }
++                    usleep(50000);
++                }
++                currentRole = Trim(currentRole);
++                if (currentRole != targetRole) {
++                    ALOGE("Role switch to %s did not take effect (current=%s)",
++                          targetRole.c_str(), currentRole.c_str());
++                }
++            }
++        }
++
++        pthread_mutex_lock(&mLock);
++        if (mCallback != NULL) {
++            ScopedAStatus ret = mCallback->notifyRoleSwitchStatus(
++                in_portName, in_role, roleSwitch ? Status::SUCCESS : Status::ERROR,
++                in_transactionId);
++            if (!ret.isOk())
++                ALOGE("RoleSwitchStatus error %s", ret.getDescription().c_str());
++        } else {
++            ALOGE("Not notifying the userspace. Callback is not set");
++        }
++        pthread_mutex_unlock(&mLock);
++        pthread_mutex_unlock(&mRoleSwitchLock);
++
++        std::vector<PortStatus> currentPortStatus;
++        queryVersionHelper(this, &currentPortStatus);
++        return ScopedAStatus::ok();
++    }
++
+     if (in_role.getTag() == PortRole::mode) {
+         roleSwitch = switchMode(in_portName, in_role, this);
+     } else {
+@@ -505,6 +616,35 @@ Status getPortStatusHelper(android::hardware::usb::Usb *usb,
+     int i = -1;
+     (void)usb;
+ 
++    if ((result != Status::SUCCESS || names.empty()) && !getUsbRoleSwitchPath().empty()) {
++        string role;
++        string rolePath = getUsbRoleSwitchPath();
++        if (!ReadFileToString(rolePath, &role)) {
++            return Status::ERROR;
++        }
++        role = Trim(role);
++        bool isHost = (role == "host");
++
++        currentPortStatus->resize(1);
++        PortStatus &status = (*currentPortStatus)[0];
++        status.portName = "port0";
++        status.currentDataRole = isHost ? PortDataRole::HOST : PortDataRole::DEVICE;
++        status.currentPowerRole = isHost ? PortPowerRole::SOURCE : PortPowerRole::SINK;
++        status.currentMode = isHost ? PortMode::DFP : PortMode::UFP;
++        status.canChangeMode = true;
++        status.canChangeDataRole = true;
++        status.canChangePowerRole = true;
++        status.supportedModes.push_back(PortMode::DRP);
++        status.usbDataStatus.push_back(usb->mUsbDataEnabled ? UsbDataStatus::ENABLED
++                                                            : UsbDataStatus::DISABLED_FORCE);
++        status.powerBrickStatus = PowerBrickStatus::NOT_CONNECTED;
++        status.supportsEnableContaminantPresenceDetection = true;
++        status.contaminantDetectionStatus = ContaminantDetectionStatus::DISABLED;
++        status.supportsEnableContaminantPresenceProtection = false;
++        status.contaminantProtectionStatus = ContaminantProtectionStatus::NONE;
++        return Status::SUCCESS;
++    }
++
+     if (result == Status::SUCCESS) {
+         currentPortStatus->resize(names.size());
+         for (std::pair<string, bool> port : names) {

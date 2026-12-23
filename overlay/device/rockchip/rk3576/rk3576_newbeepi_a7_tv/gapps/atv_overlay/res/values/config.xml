@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google TV framework defaults, matching MindTheGapps ATVOverlay.apk (com.mtg.atvoverlay). -->
+<resources>
+    <string-array name="config_allowedManagedServicesOnLowRamDevices" translatable="false">
+        <item>com.google.android.tvrecommendations</item>
+    </string-array>
+    <string-array name="config_disabledUntilUsedPreinstalledImes" translatable="false">
+        <item>com.google.android.inputmethod.latin</item>
+        <item>com.google.android.apps.inputmethod.hindi</item>
+        <item>com.google.android.apps.inputmethod.zhuyin</item>
+        <item>com.google.android.inputmethod.japanese</item>
+        <item>com.google.android.inputmethod.korean</item>
+        <item>com.google.android.inputmethod.pinyin</item>
+    </string-array>
+    <string-array name="config_ephemeralResolverPackage" translatable="false">
+        <item>com.google.android.gms</item>
+    </string-array>
+    <string-array name="config_forceQueryablePackages" translatable="false">
+        <item>com.android.settings</item>
+        <item>com.google.android.gms</item>
+        <item>com.android.vending</item>
+    </string-array>
+    <string-array name="config_integrityRuleProviderPackages" translatable="false">
+        <item>com.android.vending</item>
+        <item>com.google.android.gms</item>
+    </string-array>
+    <string-array name="config_locationProviderPackageNames" translatable="false">
+        <item>com.google.android.gms</item>
+        <item>com.android.location.fused</item>
+    </string-array>
+
+    <string name="config_appsAuthorizedForSharedAccounts" translatable="false">;com.android.vending;com.android.settings;com.android.tv.settings;</string>
+    <string name="config_chooseAccountActivity" translatable="false">com.google.android.gms/.common.account.NoTouchAccountPickerActivity</string>
+    <string name="config_chooseTypeAndAccountActivity" translatable="false">com.google.android.gms/.common.account.NoTouchAccountPickerActivity</string>
+    <string name="config_defaultAccessibilityService" translatable="false">com.google.android.marvin.talkback/.TalkBackService</string>
+    <string name="config_defaultAssistant" translatable="false">com.google.android.katniss</string>
+    <string name="config_defaultAutofillService" translatable="false">com.google.android.gms/.autofill.service.AutofillService</string>
+    <string name="config_defaultDndAccessPackages" translatable="false">com.google.android.gms</string>
+    <string name="config_defaultListenerAccessPackages" translatable="false">com.google.android.tvrecommendations:org.lineageos.tv.launcher</string>
+    <string name="config_defaultNetworkRecommendationProviderPackage" translatable="false"></string>
+    <string name="config_defaultSupervisionProfileOwnerComponent" translatable="false">com.google.android.gms/.kids.account.receiver.ProfileOwnerReceiver</string>
+    <string name="config_deviceConfiguratorPackageName" translatable="false">com.google.android.gms</string>
+    <string name="config_dreamsDefaultComponent" translatable="false">com.google.android.backdrop/.Backdrop</string>
+    <string name="config_incidentReportApproverPackage" translatable="false">com.google.android.permissioncontroller</string>
+    <string name="config_notificationHandlerPackage" translatable="false">com.google.android.tvrecommendations</string>
+    <string name="config_persistentDataPackageName" translatable="false">com.google.android.gms</string>
+    <string name="config_systemActivityRecognizer" translatable="false">com.google.android.gms</string>
+    <string name="config_systemSpeechRecognizer" translatable="false">com.google.android.tts</string>
+    <string name="config_systemSupervision" translatable="false">com.google.android.gms.supervision</string>
+    <string name="config_systemTelevisionNotificationHandler" translatable="false">com.google.android.tvrecommendations</string>
+    <string name="config_tvRemoteServicePackage" translatable="false">com.google.android.tv.remote.service</string>
+</resources>

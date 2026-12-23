@@ -1,0 +1,14 @@
+diff --git a/lib/libf2fs.c b/lib/libf2fs.c
+index 1a496b7..095b957 100644
+--- a/lib/libf2fs.c
++++ b/lib/libf2fs.c
+@@ -710,7 +710,8 @@ void f2fs_init_configuration(void)
+ 	c.secs_per_zone = 1;
+ 	c.segs_per_zone = 1;
+ 	c.vol_label = "";
+-	c.trim = 1;
++	/* RK3576 eMMC: trim/discard can hang in mmc_poll_for_busy. */
++	c.trim = 0;
+ 	c.kd = -1;
+ 	c.fixed_time = -1;
+ 	c.s_encoding = 0;

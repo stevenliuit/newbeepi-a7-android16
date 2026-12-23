@@ -1,0 +1,20 @@
+diff --git a/src/com/android/systemui/tv/dagger/TvSysUIComponent.kt b/src/com/android/systemui/tv/dagger/TvSysUIComponent.kt
+index 77da642..0abdcb0 100644
+--- a/src/com/android/systemui/tv/dagger/TvSysUIComponent.kt
++++ b/src/com/android/systemui/tv/dagger/TvSysUIComponent.kt
+@@ -23,6 +23,7 @@ import com.android.systemui.keyguard.dagger.KeyguardModule
+ import com.android.systemui.navigationbar.NoopNavigationBarControllerModule
+ import com.android.systemui.scene.ShadelessSceneContainerFrameworkModule
+ import com.android.systemui.shade.ShadeDisplayAwareWindowWithoutShadeModule
++import com.android.systemui.pcmode.PCModeQSModule
+ import com.android.systemui.statusbar.dagger.CentralSurfacesDependenciesModule
+ import com.android.systemui.tv.recents.TvRecentsModule
+ import com.android.systemui.wallpapers.dagger.NoopWallpaperModule
+@@ -41,6 +42,7 @@ import dagger.Subcomponent
+             KeyguardModule::class,
+             NoopNavigationBarControllerModule::class,
+             NoopWallpaperModule::class,
++            PCModeQSModule::class,
+             TvRecentsModule::class,
+             ShadelessSceneContainerFrameworkModule::class,
+             ShadeDisplayAwareWindowWithoutShadeModule::class,

@@ -1,0 +1,3 @@
+libOpenCL.so
+librkxcam.so
+librknnrt.so

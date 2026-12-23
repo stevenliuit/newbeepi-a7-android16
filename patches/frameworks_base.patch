@@ -1,0 +1,46 @@
+diff --git a/services/core/java/com/android/server/am/BroadcastController.java b/services/core/java/com/android/server/am/BroadcastController.java
+index c59d710a4..8c2c7ac77 100644
+--- a/services/core/java/com/android/server/am/BroadcastController.java
++++ b/services/core/java/com/android/server/am/BroadcastController.java
+@@ -313,6 +313,30 @@ class BroadcastController {
+         }
+     }
+ 
++    /**
++     * CompatChanges.isChangeEnabled(changeId, uid) evaluates the change against every package
++     * that shares the UID. Legacy prebuilt apps running with the shared system UID
++     * (android.uid.system, e.g. Rockchip MediaCenter or AOSP Gallery2) are therefore judged
++     * with the platform package's target SDK and hit the Android 14+ requirement to pass
++     * RECEIVER_EXPORTED / RECEIVER_NOT_EXPORTED when registering a dynamic receiver, even
++     * though they target an older SDK.
++     *
++     * Gate the requirement on the actual calling package's target SDK so those legacy apps
++     * keep the pre-U behaviour (receiver exported by default); modern apps are unaffected.
++     */
++    private boolean callerTargetsDynamicReceiverFlagChange(String callingPackage, int userId) {
++        if (callingPackage == null) {
++            return true;
++        }
++        try {
++            final ApplicationInfo ai = AppGlobals.getPackageManager()
++                    .getApplicationInfo(callingPackage, 0L, userId);
++            return ai != null && ai.targetSdkVersion >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE;
++        } catch (RemoteException e) {
++            return true;
++        }
++    }
++
+     private Intent registerReceiverWithFeatureTraced(IApplicationThread caller,
+             String callerPackage, String callerFeatureId, String receiverId,
+             IIntentReceiver receiver, IntentFilter filter, String permission,
+@@ -457,7 +481,9 @@ class BroadcastController {
+         // broadcasts, or the receiver is null (a sticky broadcast). Sticky broadcasts should
+         // not be used generally, so we will be marking them as exported by default
+         boolean requireExplicitFlagForDynamicReceivers = CompatChanges.isChangeEnabled(
+-                DYNAMIC_RECEIVER_EXPLICIT_EXPORT_REQUIRED, callingUid);
++                DYNAMIC_RECEIVER_EXPLICIT_EXPORT_REQUIRED, callingUid)
++                && callerTargetsDynamicReceiverFlagChange(callerPackage,
++                        UserHandle.getUserId(callingUid));
+ 
+         // A receiver that is visible to instant apps must also be exported.
+         final boolean unexportedReceiverVisibleToInstantApps =

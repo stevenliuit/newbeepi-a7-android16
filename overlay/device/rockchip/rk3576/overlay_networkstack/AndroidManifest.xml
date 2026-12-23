@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NewBeePi A7: use domestic captive-portal / connectivity check endpoints.
+  The AOSP defaults (connectivitycheck.gstatic.com / www.google.com) are unreachable in
+  mainland China, which makes Android report "no internet" and permanently disable
+  auto-join for the Wi-Fi network.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.newbeepi.overlay.networkstack"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <application android:hasCode="false" />
+
+    <overlay
+        android:targetPackage="com.android.networkstack"
+        android:targetName="NetworkStackConfig"
+        android:priority="1"
+        android:isStatic="true" />
+</manifest>

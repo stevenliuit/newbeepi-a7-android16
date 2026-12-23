@@ -1,0 +1,287 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * (C) Copyright 2025 Rockchip Electronics Co., Ltd
+ *
+ * U-Boot additions for RK3576 NewBeePi A7 board
+ */
+
+#include "rockchip-u-boot.dtsi"
+
+/ {
+	aliases {
+		mmc0 = &sdhci;
+		mmc1 = &sdmmc;
+	};
+
+	chosen {
+		u-boot,spl-boot-order = &sdmmc, &sdhci, "same-as-spl";
+	};
+
+	dmc {
+		compatible = "rockchip,rk3576-dmc";
+		bootph-all;
+	};
+
+	crypto: crypto@2a400000 {
+		compatible = "rockchip,crypto-v4";
+		reg = <0x0 0x2a400000 0x0 0x2000>;
+		interrupts = <GIC_SPI 177 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&cru ACLK_CRYPTO_NS>, <&cru HCLK_CRYPTO_NS>,
+			 <&cru CLK_PKA_CRYPTO_NS>;
+		clock-names = "aclk", "hclk", "pka";
+		resets = <&cru SRST_H_CRYPTO_NS>;
+		reset-names = "crypto-rst";
+		status = "disabled";
+	};
+
+	crypto_s: crypto_s@2a430000 {
+		compatible = "rockchip,crypto-v4";
+		reg = <0x0 0x2a430000 0x0 0x2000>;
+		secure;
+		interrupts = <GIC_SPI 178 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&cru ACLK_CRYPTO_NS>, <&cru HCLK_CRYPTO_NS>,
+			 <&cru CLK_PKA_CRYPTO_NS>;
+		clock-names = "aclk", "hclk", "pka";
+		resets = <&cru SRST_H_CRYPTO_NS>;
+		reset-names = "crypto-rst";
+		status = "disabled";
+	};
+
+	secure-otp@2a480000 {
+		bootph-all;
+		compatible = "rockchip,rk3576-secure-otp";
+		mask_addr = <0x2a4d0000>;
+		reg = <0x0 0x2a480000 0x0 0x10000>;
+	};
+};
+
+&pcfg_pull_up_drv_level_3 {
+	bootph-pre-ram;
+	bootph-some-ram;
+};
+
+&pmu1_grf {
+	bootph-all;
+};
+
+&hw_decompress {
+	bootph-all;
+	status = "okay";
+};
+
+&sdhci {
+	bootph-pre-ram;
+	bootph-some-ram;
+	bus-width = <8>;
+	bootph-all;
+	mmc-hs400-1_8v;
+	mmc-hs400-enhanced-strobe;
+	non-removable;
+	status = "okay";
+};
+
+&sdmmc {
+	bootph-pre-ram;
+	bootph-some-ram;
+	u-boot,spl-fifo-mode;
+	bus-width = <4>;
+	status = "okay";
+};
+
+&sdmmc0_bus4 {
+	bootph-pre-ram;
+	bootph-some-ram;
+	status = "okay";
+};
+
+&sdmmc0_clk {
+	bootph-pre-ram;
+	bootph-some-ram;
+	status = "okay";
+};
+
+&sdmmc0_cmd {
+	bootph-pre-ram;
+	bootph-some-ram;
+	status = "okay";
+};
+
+&sdmmc0_det {
+	bootph-pre-ram;
+	bootph-some-ram;
+	status = "okay";
+};
+
+&sdmmc0_pwren {
+	bootph-pre-ram;
+	bootph-some-ram;
+	status = "okay";
+};
+
+&xin24m {
+	bootph-all;
+};
+
+&optee {
+	bootph-all;
+	status = "okay";
+};
+
+&firmware {
+	bootph-all;
+};
+
+&gpio0 {
+	bootph-all;
+	status = "okay";
+};
+
+&gpio1 {
+	bootph-all;
+	status = "okay";
+};
+
+&gpio2 {
+	bootph-all;
+	status = "okay";
+};
+
+&gpio3 {
+	bootph-all;
+	status = "okay";
+};
+
+&gpio4 {
+	bootph-all;
+	status = "okay";
+};
+
+&scmi {
+	bootph-all;
+};
+
+&scmi_clk {
+	bootph-all;
+};
+
+&scmi_shmem {
+	bootph-all;
+};
+
+&sys_grf {
+	bootph-all;
+	status = "okay";
+};
+
+&ioc_grf {
+	bootph-all;
+	status = "okay";
+};
+
+&cru {
+	bootph-all;
+	status = "okay";
+};
+
+&psci {
+	bootph-all;
+	status = "okay";
+};
+
+&uart0 {
+	bootph-all;
+	status = "okay";
+};
+
+&crypto {
+	bootph-all;
+	status = "okay";
+};
+
+&crypto_s {
+	bootph-all;
+	status = "okay";
+};
+
+&rng {
+	bootph-all;
+	status = "okay";
+};
+
+&saradc {
+	bootph-all;
+	status = "okay";
+};
+
+&pinctrl {
+	bootph-all;
+};
+
+&pcfg_pull_up_drv_level_2 {
+	bootph-all;
+};
+
+&pcfg_pull_up {
+	bootph-all;
+};
+
+&pcfg_pull_none {
+	bootph-all;
+};
+
+&php_grf {
+	bootph-all;
+	status = "okay";
+};
+
+&pipe_phy0_grf {
+	bootph-all;
+	status = "okay";
+};
+
+&pipe_phy1_grf {
+	bootph-all;
+	status = "okay";
+};
+
+&usbdpphy_grf {
+	bootph-all;
+};
+
+&usbdp_phy {
+	bootph-all;
+	status = "okay";
+};
+
+&usb_grf {
+	bootph-all;
+};
+
+&usb2phy_grf {
+	bootph-all;
+};
+
+&u2phy0 {
+	bootph-all;
+	status = "okay";
+};
+
+&u2phy0_otg {
+	bootph-all;
+	status = "okay";
+};
+
+&vo1_grf {
+	bootph-all;
+	status = "okay";
+};
+
+&combphy0_ps {
+	bootph-all;
+	status = "okay";
+};
+
+&combphy1_psu {
+	bootph-all;
+	status = "okay";
+};

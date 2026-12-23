@@ -1,0 +1,26 @@
+diff --git a/aicbt/vendor/etc/bluetooth/aicbt.conf b/aicbt/vendor/etc/bluetooth/aicbt.conf
+index 01511b0..e91b6a5 100644
+--- a/aicbt/vendor/etc/bluetooth/aicbt.conf
++++ b/aicbt/vendor/etc/bluetooth/aicbt.conf
+@@ -7,7 +7,7 @@ DevClassMajorClass=0x01
+ DevClassMinorClass=0x1C
+ 
+ #Indicate USB or UART driver bluetooth
+-BtDeviceNode=/dev/aicbt_dev
++BtDeviceNode=/dev/ttyS7
+ 
+ # Enable BtSnoop logging function
+ # valid value : true, false
+diff --git a/device-aic.mk b/device-aic.mk
+index 93b60ed..000fa97 100755
+--- a/device-aic.mk
++++ b/device-aic.mk
+@@ -17,7 +17,7 @@
+ 
+ ########################
+ 
+-AICS_SUBDIRS := $(wildcard hardware/aic/firmware/USB/*/)
++AICS_SUBDIRS := $(wildcard hardware/aic/firmware/SDIO/*/)
+ 
+ AICS_DEST_DIRS := $(TARGET_COPY_OUT_VENDOR)/etc/firmware
+ 

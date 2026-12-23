@@ -1,0 +1,7 @@
+runtime_resource_overlay {
+    name: "NewBeePiNetworkStackOverlay",
+    manifest: "AndroidManifest.xml",
+    resource_dirs: ["res"],
+    product_specific: true,
+    sdk_version: "current",
+}

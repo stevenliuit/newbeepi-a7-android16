@@ -1,0 +1,35 @@
+# 测试记录 / Testing notes
+
+## 已在实机验证（TV 产品，build11/12/13）
+
+* 开机进入 Android，`sys.boot_completed=1`，默认 `zh-CN` / `Asia/Shanghai`。
+* 全刷 build12 后系统正常启动；Google TV 桌面 + 开机向导 + Play 商店（`com.android.vending`）
+  可打开，已通过 Play 商店安装应用。
+* **国内 NTP/联网探测**：旧版手工设置 `settings put global ntp_server ...` / `captive_portal_*`
+  可立即生效（WiFi `VALIDATED`，不再被 `NETWORK_SELECTION_DISABLED_NO_INTERNET_PERMANENT` 永久禁用）；
+  build11 起已写入 ROM 默认值（TV：framework overlay + `NewBeePiNetworkStackOverlay`；
+  平板：`RkFwResOverlayVendor`）。
+* **媒体中心**：build11 起使用 `BroadcastController` 兼容补丁，`MediaCenter` 不再因
+  `RECEIVER_EXPORTED` 崩溃。
+* **Google 助理**：
+  * 未授 `RECORD_AUDIO` 时日志：`#launchVoiceInteraction not allowed to record audio.`，
+    随后启动 `REQUEST_PERMISSIONS` 失败（`ActivityNotFoundException` / `START_CANCELED -91`）。
+  * `pm grant com.google.android.katniss android.permission.RECORD_AUDIO` 后助理界面能正常打开
+    （"请问我一个问题，或尝试任一个建议"）。build13 已带默认授权。
+  * 板卡无麦克风：`AudioFlinger: read failed: framesRead=-38`（ENOSYS），遥控器 `HasMic: false`，
+    因此语音输入不可用，只能文字搜索；需 USB 麦克风（USB Host 模式）或蓝牙带麦设备。
+* **USB OTG 角色切换**（平板与 TV 共用驱动/HAL）：Device 模式 ADB 可用；
+  TV 设置切换 Host 后 `role=host`、`vcc5v0_host` 5V、xHCI 初始化、`dumpsys usb` 显示
+  `dfp/source/host`；重启后保持；切回 Device 后 ADB 恢复。
+* **WiFi AIC8800**（2.4G/5G）、**蓝牙**、**eth0/eth1** 已验证工作。
+* **开机时序**（build12 实测 dmesg/logcat）：U-Boot 与内核 logo 均为 1920x1080@60 且同一张
+  `logo_kernel.bmp`；SurfaceFlinger 约 5.2 s 启动、bootanim 约 5.5 s 接管显示；
+  屏幕模式 1920x1080 与 logo 一致（黑闪来自原厂 bootanimation，见 CHANGES 第 11 节）。
+
+## 待验证 / 未完成
+
+* build14 无缝 bootanimation（已改源码，未编译/未刷机验证）。
+* recovery `--wipe_all` 恢复出厂端到端复测（修复已入 recovery 镜像，因板上仍有旧数据/应用，
+  恢复出厂会清 `/data`，按需执行）。
+* 电视端 Google 助理语音输入（缺麦克风硬件）。
+* 平板固件实机回归（build 时间 20261223-161955）。

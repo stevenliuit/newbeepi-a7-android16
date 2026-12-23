@@ -1,0 +1,90 @@
+diff --git a/Settings/AndroidManifest.xml b/Settings/AndroidManifest.xml
+index 5c9c5d2..ada81ce 100644
+--- a/Settings/AndroidManifest.xml
++++ b/Settings/AndroidManifest.xml
+@@ -47,6 +47,7 @@
+     <uses-permission android:name="android.permission.MANAGE_SENSOR_PRIVACY"/>
+     <uses-permission android:name="android.permission.MANAGE_SCOPED_ACCESS_DIRECTORY_PERMISSIONS"/>
+     <uses-permission android:name="android.permission.MANAGE_USERS"/>
++    <uses-permission android:name="android.permission.MANAGE_USB"/>
+     <uses-permission android:name="android.permission.MANAGE_PROFILE_AND_DEVICE_OWNERS"/>
+     <uses-permission android:name="android.permission.READ_PROFILE"/>
+     <uses-permission android:name="android.permission.NETWORK_SETTINGS"/>
+diff --git a/Settings/com.android.tv.settings.xml b/Settings/com.android.tv.settings.xml
+index e416f1d..0b9aa71 100644
+--- a/Settings/com.android.tv.settings.xml
++++ b/Settings/com.android.tv.settings.xml
+@@ -26,6 +26,7 @@
+         <permission name="android.permission.GET_ACCOUNTS_PRIVILEGED"/>
+         <permission name="android.permission.MANAGE_DEBUGGING"/>
+         <permission name="android.permission.MANAGE_USERS"/>
++        <permission name="android.permission.MANAGE_USB"/>
+         <permission name="android.permission.OVERRIDE_WIFI_CONFIG"/>
+         <permission name="android.permission.REBOOT"/>
+         <permission name="android.permission.SUGGEST_MANUAL_TIME_AND_ZONE"/>
+diff --git a/Settings/res/values-zh-rCN/strings.xml b/Settings/res/values-zh-rCN/strings.xml
+index f3441ee..a983377 100644
+--- a/Settings/res/values-zh-rCN/strings.xml
++++ b/Settings/res/values-zh-rCN/strings.xml
+@@ -1215,4 +1215,11 @@
+     <string name="enable_angle_as_system_driver" msgid="2621814239122082069">"启用 ANGLE 作为默认 OpenGL ES 驱动程序"</string>
+     <string name="enable_angle_as_system_driver_summary" msgid="6941274244229799261">"这是实验性功能，需要重启。"</string>
+     <string name="reboot_dialog_enable_angle_as_system_driver" msgid="5658387699421699408">"必须重启才能更改系统 OpenGL ES 驱动程序"</string>
++    <string name="usb_mode_title">USB 模式</string>
++    <string name="usb_mode_summary">在设备/ADB 模式和 USB Host 模式之间切换</string>
++    <string name="usb_mode_device">设备 / ADB 模式</string>
++    <string name="usb_mode_device_summary">作为 USB 从设备连接电脑，并启用 ADB 调试</string>
++    <string name="usb_mode_host">USB Host 模式</string>
++    <string name="usb_mode_host_summary">作为 USB 主机连接 U 盘、键盘、鼠标等外设</string>
++    <string name="usb_mode_switch_failed">切换 USB 模式失败</string>
+ </resources>
+diff --git a/Settings/res/values/strings.xml b/Settings/res/values/strings.xml
+index f77bab9..bc9660f 100644
+--- a/Settings/res/values/strings.xml
++++ b/Settings/res/values/strings.xml
+@@ -2965,4 +2965,11 @@
+     <!--Dialog body text used to explain a reboot is required after changing ANGLE as system GLES driver setting-->
+     <string name="reboot_dialog_enable_angle_as_system_driver">A reboot is required to change the system OpenGL ES driver</string>
+ 
++    <string name="usb_mode_title">USB Mode</string>
++    <string name="usb_mode_summary">Switch between Device/ADB mode and USB Host mode</string>
++    <string name="usb_mode_device">Device / ADB mode</string>
++    <string name="usb_mode_device_summary">Connect to a computer as a USB device and enable ADB</string>
++    <string name="usb_mode_host">USB Host mode</string>
++    <string name="usb_mode_host_summary">Connect USB drives, keyboards, mice and other accessories</string>
++    <string name="usb_mode_switch_failed">Failed to switch USB mode</string>
+ </resources>
+diff --git a/Settings/res/xml/device.xml b/Settings/res/xml/device.xml
+index 46ebeb8..9661121 100644
+--- a/Settings/res/xml/device.xml
++++ b/Settings/res/xml/device.xml
+@@ -34,6 +34,12 @@
+         android:icon="@drawable/ic_access_time"
+         android:key="date_time"
+         android:title="@string/system_date_time"/>
++    <Preference
++        android:fragment="com.android.tv.settings.system.UsbModeFragment"
++        android:icon="@drawable/ic_devices_other"
++        android:key="usb_mode"
++        android:summary="@string/usb_mode_summary"
++        android:title="@string/usb_mode_title"/>
+     <Preference
+         android:fragment="com.android.tv.settings.system.locale.LanguagePickerFragment"
+         android:icon="@drawable/ic_language"
+diff --git a/Settings/res/xml/device_two_panel.xml b/Settings/res/xml/device_two_panel.xml
+index 537adb6..8b8c785 100644
+--- a/Settings/res/xml/device_two_panel.xml
++++ b/Settings/res/xml/device_two_panel.xml
+@@ -39,6 +39,12 @@
+         android:icon="@drawable/ic_access_time"
+         android:key="date_time"
+         android:title="@string/system_date_time"/>
++    <Preference
++        android:fragment="com.android.tv.settings.system.UsbModeFragment"
++        android:icon="@drawable/ic_devices_other"
++        android:key="usb_mode"
++        android:summary="@string/usb_mode_summary"
++        android:title="@string/usb_mode_title"/>
+     <Preference
+         android:fragment="com.android.tv.settings.system.locale.LanguagePickerFragment"
+         android:icon="@drawable/ic_language"

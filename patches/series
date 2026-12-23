@@ -1,0 +1,11 @@
+bootable/recovery	bootable_recovery.patch
+device/rockchip/common	device_rockchip_common.patch
+external/f2fs-tools	external_f2fs-tools.patch
+frameworks/base	frameworks_base.patch
+hardware/aic	hardware_aic.patch
+hardware/rockchip/usb/usb	hardware_rockchip_usb_usb.patch
+kernel-6.12	kernel-6.12.patch
+packages/apps/Settings	packages_apps_Settings.patch
+packages/apps/TvSettings	packages_apps_TvSettings.patch
+packages/apps/TvSystemUI	packages_apps_TvSystemUI.patch
+system/extras	system_extras.patch

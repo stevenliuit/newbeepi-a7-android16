@@ -1,0 +1,8 @@
+runtime_resource_overlay {
+    name: "RkFwResOverlay_rk3576",
+    manifest: "AndroidManifest.xml",
+    resource_dirs: ["src"],
+    soc_specific: true,
+    sdk_version: "current",
+    aaptflags: ["--auto-add-overlay"],
+}

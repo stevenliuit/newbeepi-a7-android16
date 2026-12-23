@@ -1,0 +1,106 @@
+import /vendor/etc/init/hw/init.gki.rc
+on property:sys.boot_completed=1
+    chown system system /sys/class/devfreq/27800000.gpu/governor
+    chown system system /sys/class/devfreq/27800000.gpu/min_freq
+    chown system system /sys/class/devfreq/27800000.gpu/max_freq
+
+    chmod 0664 /sys/class/devfreq/27800000.gpu/governor
+    chmod 0664 /sys/class/devfreq/27800000.gpu/min_freq
+    chmod 0664 /sys/class/devfreq/27800000.gpu/max_freq
+
+    write /sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq 0
+    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 0
+
+    write /sys/devices/system/cpu/cpufreq/policy0/scaling_governor schedutil
+    write /sys/devices/system/cpu/cpufreq/policy4/scaling_governor schedutil
+
+    write /sys/class/devfreq/dmc/governor dmc_ondemand
+
+on charger
+    chown system system /sys/class/devfreq/27800000.gpu/governor
+    chown system system /sys/class/devfreq/27800000.gpu/min_freq
+    chown system system /sys/class/devfreq/27800000.gpu/max_freq
+
+    chmod 0664 /sys/class/devfreq/27800000.gpu/governor
+    chmod 0664 /sys/class/devfreq/27800000.gpu/min_freq
+    chmod 0664 /sys/class/devfreq/27800000.gpu/max_freq
+
+    write /sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq 0
+    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_min_freq 0
+
+    write /sys/devices/system/cpu/cpufreq/policy0/scaling_governor schedutil
+    write /sys/devices/system/cpu/cpufreq/policy4/scaling_governor schedutil
+
+    write /sys/class/devfreq/dmc/governor dmc_ondemand
+
+on boot
+    chown system system /sys/class/thermal/thermal_zone0/policy
+    chown system system /sys/class/thermal/thermal_zone1/policy
+    chown system system /sys/class/thermal/thermal_zone2/policy
+
+    write /dev/cpuset/foreground/cpus 0-7
+    write /dev/cpuset/foreground/boost/cpus 0-7
+    write /dev/cpuset/background/cpus 0-7
+    write /dev/cpuset/system-background/cpus 0-7
+    write /dev/cpuset/top-app/cpus 0-7
+
+    # reduce schedul time to improve io performance
+    write /sys/kernel/debug/sched_features NO_ENERGY_AWARE
+
+    chown system system /sys/devices/platform/soc/2602e000.syscon/2602e000.syscon:usb2-phy@2000/otg_mode
+    chown system system /sys/devices/platform/soc/2602e000.syscon/2602e000.syscon:usb2-phy@0/otg_mode
+    chmod 0660 /sys/devices/platform/soc/2602e000.syscon/2602e000.syscon:usb2-phy@2000/otg_mode
+    chmod 0660 /sys/devices/platform/soc/2602e000.syscon/2602e000.syscon:usb2-phy@0/otg_mode
+
+    # Allow the USB HAL (user system) to switch the DWC3 OTG0 role.
+    chown system system /sys/class/usb_role/23000000.usb-role-switch/role
+    chmod 0660 /sys/class/usb_role/23000000.usb-role-switch/role
+
+    # The initial load of RT process, set the range of 0-1024, set the RT task above 300 will preferentially run on the cpuB(cpu4-cpu7)
+    write /proc/sys/kernel/sched_util_clamp_min_rt_default 0
+
+    write /proc/sys/vm/dirty_ratio 10
+    write /proc/sys/vm/dirty_background_ratio 1
+    write /proc/sys/vm/dirty_writeback_centisecs 100
+    write /proc/sys/vm/dirty_expire_centisecs 500
+
+on init
+    # Increased power consumption and CPU in exchange for memory
+    write /proc/sys/vm/swappiness 40
+    write /sys/block/zram0/comp_algorithm lz4
+
+    chown system system /sys/system_monitor/system_status
+    chmod 0666 /sys/system_monitor/system_status
+
+    chown system system /sys/class/devfreq/dmc/system_status
+    chmod 0666 /sys/class/devfreq/dmc/system_status
+
+on early-init
+    #----------------------rk-modify-------------------------
+    # Disable EAS before setting governor to performance, because EAS requires
+    # schedutil governor. This avoids "Operation not supported" error.
+    write /proc/sys/kernel/sched_energy_aware 0
+    #----------------------rk-modify-------------------------
+    write /sys/devices/system/cpu/cpufreq/policy0/scaling_governor performance
+    write /sys/devices/system/cpu/cpufreq/policy4/scaling_governor performance
+    write /sys/class/devfreq/dmc/governor performance
+    chown system system /sys/power/mem_sleep
+    chmod 0660 /sys/power/mem_sleep
+
+    # usb controller (only OTG0 is enabled; OTG1 is unused/disabled)
+    setprop sys.usb.controller "23000000.usb"
+    # Default mode comes from the product property (persist.vendor.usb_mode=device);
+    # Settings can switch to host mode and the persisted choice is restored on boot.
+
+on boot && property:persist.vendor.usb_mode=host
+    write /config/usb_gadget/g1/UDC none
+    write /sys/class/usb_role/23000000.usb-role-switch/role host
+
+on boot && property:persist.vendor.usb_mode=device
+    write /sys/class/usb_role/23000000.usb-role-switch/role device
+
+on property:persist.vendor.usb_mode=host
+    write /sys/class/usb_role/23000000.usb-role-switch/role host
+
+on property:persist.vendor.usb_mode=device
+    write /sys/class/usb_role/23000000.usb-role-switch/role device
