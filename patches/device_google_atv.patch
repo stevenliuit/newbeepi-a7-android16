@@ -43,3 +43,25 @@ index fd68abb..91a9cb6 100644
              final Set<LaunchItem> appItems = new ArraySet<>(infos.size());
              for (ResolveInfo info : infos) {
  
+diff --git a/overlay/TvFrameworkOverlay/res/values/config.xml b/overlay/TvFrameworkOverlay/res/values/config.xml
+index 7331d81..ced08c8 100644
+--- a/overlay/TvFrameworkOverlay/res/values/config.xml
++++ b/overlay/TvFrameworkOverlay/res/values/config.xml
+@@ -68,7 +68,16 @@
+             4 - Go to voice assist
+             5 - Go to assistant (Settings.Secure.ASSISTANT)
+     -->
+-    <integer name="config_longPressOnPowerBehavior">3</integer>
++    <!-- NewBeePi A7 TV: long-press power opens the power menu (关机 / 重启 / 待机)
++         instead of powering off immediately. -->
++    <integer name="config_longPressOnPowerBehavior">1</integer>
++
++    <!-- NewBeePi A7 TV: show only Power off / Restart / Standby in the power menu. -->
++    <string-array translatable="false" name="config_globalActionsList">
++        <item>power</item>
++        <item>restart</item>
++        <item>standby</item>
++    </string-array>
+ 
+     <!-- If true, enables verification of the lockscreen credential in the factory reset protection
+         flow. This should be true if gatekeeper / weaver credentials can still be checked after a

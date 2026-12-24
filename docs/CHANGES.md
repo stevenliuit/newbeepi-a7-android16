@@ -185,7 +185,42 @@ U-Boot 会把 `logo.bmp`/`logo_kernel.bmp` 以及选定的显示模式（`video,
 
 ---
 
-## 12. 已知限制
+## 12. 电源菜单（长按电源键）、待机与蓝牙遥控
+
+**位置**：`patches/device_google_atv.patch`
+（`device/google/atv/overlay/TvFrameworkOverlay/res/values/config.xml`）
+
+* `config_longPressOnPowerBehavior`：`3`（直接关机、无确认）→ **`1`**（Global actions menu）。
+* 新增 `config_globalActionsList`：`power`、`restart`、`standby`
+  → 长按电源键弹出"**关机 / 重启 / 待机**"菜单（字符串来自 framework 的
+  `values-zh-rCN`；`TvSystemUI` 已绑定 `GlobalActionsComponent`，遥控器方向键可操作）。
+* 短按电源键行为不变：`PowerManager.goToSleep` → Android 待机（`mWakefulness=Asleep`，
+  WiFi 进入 early suspend，蓝牙保持 ON）。
+* "待机"菜单项同样调用 `PowerManager.goToSleep`；蓝牙保持供电/开启，
+  DTS `wireless_bluetooth` 的 `BT,wake_host-gpios = <&gpio4 RK_PB1>` 由
+  `rfkill-bt` 驱动在 suspend prepare 时 `enable_irq_wake`，蓝牙遥控器按键可唤醒屏幕。
+  已配对的 YYKQ BLE HID 遥控（`00001812` HOGP）在待机下可重连/唤醒。
+* "关机"为真正 `shutdown`（PMIC 断电），之后只能按板载电源键 / 重新上电开机；
+  想用蓝牙遥控"开机"请用"待机"。
+
+## 13. 全部应用（All Apps）TV 辅助应用
+
+**位置**：`overlay/device/rockchip/rk3576/rk3576_newbeepi_a7_tv/apps/NewBeePiAllApps/`
+（`com.newbeepi.allapps`，platform 签名，product 分区；`rk3576_newbeepi_a7_tv.mk` 加入
+`PRODUCT_PACKAGES += NewBeePiAllApps`）
+
+* 背景：Google TV 桌面的"应用"页只列 `CATEGORY_LEANBACK_LAUNCHER` 应用，手机/平板类应用
+  以及第三方桌面（如"萌新桌面" `com.mengxin.launcher.native`，只有 `LAUNCHER`/`HOME`）
+  不会显示。
+* App 声明 `QUERY_ALL_PACKAGES`，同时查询 `LEANBACK_LAUNCHER` 与 `LAUNCHER` 活动，去重后按
+  本地化名称排序，用 6 列 `GridView` 展示（图标 72dp + 名称），方向键选择、确定键启动，
+  返回键退出；`onResume` 时刷新（新装应用立即出现）。自身也声明
+  `LEANBACK_LAUNCHER + LAUNCHER`，所以会出现在 Google TV 桌面"应用"里。
+* 图标：512x512 渐变圆角底 + 电视 + 3x3 彩色磁贴，TV banner 640x360；由
+  `scripts/make_allapps_icon.py` 生成（`res/mipmap-xxxhdpi/ic_launcher.png`、
+  `res/drawable-xhdpi/banner.png`）。
+
+## 14. 已知限制
 
 * 板卡无麦克风（ALSA 仅 `rockchip-hdmi`，录音返回 `-ENOSYS`），Google 助理只能文字交互；
   要语音需外接 USB 麦克风（先切 USB Host 模式，内核已启用 `CONFIG_SND_USB_AUDIO=y`）

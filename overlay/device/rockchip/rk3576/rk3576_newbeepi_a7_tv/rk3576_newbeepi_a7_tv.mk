@@ -47,9 +47,11 @@ PRODUCT_AAPT_PREF_CONFIG := xhdpi
 PRODUCT_PACKAGES += \
     LeanbackIME
 
-# Basic TV apps: domestic captive-portal/NTP overlay, AOSP gallery + music.
+# Basic TV apps: domestic captive-portal/NTP overlay, AOSP gallery + music,
+# NewBeePi "All Apps" helper (lists LAUNCHER apps that Google TV launcher hides).
 PRODUCT_PACKAGES += \
     NewBeePiNetworkStackOverlay \
+    NewBeePiAllApps \
     Gallery2 \
     Music
 

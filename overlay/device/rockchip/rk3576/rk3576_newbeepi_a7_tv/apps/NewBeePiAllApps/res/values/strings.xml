@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">全部应用</string>
+    <string name="subtitle">%1$d 个应用</string>
+    <string name="empty">没有可启动的应用</string>
+</resources>

@@ -1,4 +1,5 @@
 bootable/recovery	bootable_recovery.patch
+device/google/atv	device_google_atv.patch
 device/rockchip/common	device_rockchip_common.patch
 external/f2fs-tools	external_f2fs-tools.patch
 frameworks/base	frameworks_base.patch

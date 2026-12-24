@@ -26,6 +26,17 @@
   `logo_kernel.bmp`；SurfaceFlinger 约 5.2 s 启动、bootanim 约 5.5 s 接管显示；
   屏幕模式 1920x1080 与 logo 一致（黑闪来自原厂 bootanimation，见 CHANGES 第 11 节）。
 
+## build15 新增（已单测 / 待刷机确认）
+
+* `NewBeePiAllApps`（`com.newbeepi.allapps`）：单独 `adb install` 后启动正常，界面显示
+  "全部应用 / 9 个应用"，正确列出 计算器、媒体中心、**萌新桌面**（只有 LAUNCHER 的第三方桌面）、
+  设置、图库、文件、文件管理器+、音乐、Play 商店（`uiautomator` 实测）。
+* `TvFrameworkOverlay.apk` 已包含 `config_longPressOnPowerBehavior=1` 和
+  `config_globalActionsList=[power,restart,standby]`（`aapt2 dump resources` 确认），
+  长按电源键菜单需刷 build15 后实机确认。
+* 待机/蓝牙唤醒：短按电源键实测进入 `Asleep`，WiFi early suspend，蓝牙保持 ON
+  （`dumpsys bluetooth_manager` 仍为 `state: ON`）；待机下蓝牙遥控按键唤醒需用实际遥控器确认。
+
 ## 待验证 / 未完成
 
 * build14 无缝 bootanimation（已改源码，未编译/未刷机验证）。
