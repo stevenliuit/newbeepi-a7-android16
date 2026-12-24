@@ -1,5 +1,5 @@
 diff --git a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
-index a0dec6a09..2214be7c0 100644
+index a0dec6a09..ee4ce3baf 100644
 --- a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
 +++ b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
 @@ -78,6 +78,7 @@ import android.view.ContextThemeWrapper;
@@ -31,7 +31,43 @@ index a0dec6a09..2214be7c0 100644
                  mIconView.setFocusable(true);
                  mIconView.setClickable(true);
                  mIconView.setBackground(mContext.getDrawable(
-@@ -2726,11 +2734,78 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -2073,6 +2081,35 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+                 mIconView.setImageTintList(ColorStateList.valueOf(textAndIconColor));
+             }
+ 
++            if (isTv()) {
++                // NewBeePi A7 TV: QsInCompose tints the icon background with a single color,
++                // which hides the focused state of global_actions_lite_button_background. Add
++                // an unmistakable D-pad focus highlight: white circle + dark icon + bold
++                // label + slight zoom, while unfocused items stay dark.
++                final int bgUnfocused =
++                        context.getColor(R.color.materialColorSurfaceContainerHighest);
++                final int bgFocused = 0xFFFFFFFF;
++                final int iconUnfocused = context.getColor(R.color.materialColorOnSurface);
++                final int iconFocused = 0xFF202124;
++                final int textUnfocused = context.getColor(R.color.materialColorOnSurface);
++                final int textFocused = 0xFFFFFFFF;
++                final TextView labelView = messageView;
++                final Runnable applyFocusStyle = () -> {
++                    final boolean focused = mIconView.isFocused();
++                    mIconView.setBackgroundTintList(
++                            ColorStateList.valueOf(focused ? bgFocused : bgUnfocused));
++                    mIconView.setImageTintList(
++                            ColorStateList.valueOf(focused ? iconFocused : iconUnfocused));
++                    labelView.setTextColor(focused ? textFocused : textUnfocused);
++                    labelView.setTypeface(null, focused ? Typeface.BOLD : Typeface.NORMAL);
++                    final float scale = focused ? 1.10f : 1.0f;
++                    mIconView.setScaleX(scale);
++                    mIconView.setScaleY(scale);
++                };
++                mIconView.setOnFocusChangeListener((view, hasFocus) -> applyFocusStyle.run());
++                applyFocusStyle.run();
++            }
++
+             return v;
+         }
+ 
+@@ -2726,11 +2763,78 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
              return com.android.systemui.res.R.layout.global_actions_grid_lite;
          }
  
@@ -110,7 +146,7 @@ index a0dec6a09..2214be7c0 100644
              mGlobalActionsLayout.setListViewAccessibilityDelegate(new View.AccessibilityDelegate() {
                  @Override
                  public boolean dispatchPopulateAccessibilityEvent(
-@@ -2832,6 +2907,12 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+@@ -2832,6 +2936,12 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
          @Override
          protected void start() {
              mGlobalActionsLayout.updateList();

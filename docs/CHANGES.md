@@ -283,7 +283,35 @@ PRODUCT_PROPERTY_OVERRIDES += vendor.hwc.enable_display_configs=true
     确定键直接执行点击。
 * `patches/series` 新增 `frameworks/native	frameworks_native.patch`。
 
-## 16. 已知限制
+## 16. 电源菜单焦点高亮不可见（build18）
+
+**问题**：build17 后长按电源键菜单可以用遥控器左右切换，但看不出当前选中的是
+"关机 / 重启 / 待机"哪一个。
+
+**原因**（与是否恢复出厂设置无关）：
+* 实机 `uiautomator dump` 确认焦点确实在三个操作图标之间切换（第二个图标变为
+  `focused="true"`），但前后截图 SHA-256 完全相同，画面没有任何变化。
+* Android 16 SystemUI 的 `QsInCompose.isEnabled()` 为 true，`SinglePressAction.create()`
+  在 TV 分支之后执行：
+
+  ```java
+  if (QsInCompose.isEnabled()) {
+      messageView.setTextColor(textAndIconColor);
+      mIconView.setBackgroundTintList(ColorStateList.valueOf(surfaceContainerHighest));
+      mIconView.setImageTintList(ColorStateList.valueOf(textAndIconColor));
+  }
+  ```
+
+  把图标背景统一 tint 成同一种深色，覆盖了 `global_actions_lite_button_background`
+  的 `state_focused` 颜色（`#808080`），文字颜色和图标也不随焦点变化，所以焦点虽然移动了，
+  视觉上却完全没有区别。
+
+**修改**：`patches/frameworks_base.patch`（`GlobalActionsDialogLite.java`）在
+`QsInCompose` 之后为 TV 增加显式焦点样式（`OnFocusChangeListener`）：
+* 选中：白色圆形背景 + 深色图标 + 白色加粗文字 + 图标放大 1.10 倍；
+* 未选中：保持深色圆形背景 + 浅色图标/文字，不加粗、不放大。
+
+## 17. 已知限制
 
 * 板卡无麦克风（ALSA 仅 `rockchip-hdmi`，录音返回 `-ENOSYS`），Google 助理只能文字交互；
   要语音需外接 USB 麦克风（先切 USB Host 模式，内核已启用 `CONFIG_SND_USB_AUDIO=y`）

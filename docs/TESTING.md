@@ -56,6 +56,10 @@
 * **长按电源菜单遥控选择**：`GlobalActionsDialogLite.java` TV 分支只让操作图标持有焦点
   （`focusableInTouchMode=true`），窗口 attach 后自动聚焦第一个操作，方向键/确定键可移动并执行；
   无焦点时 `dispatchKeyEvent()` 兜底聚焦/确定。
+* **电源菜单焦点切换（build17 实机）**：长按电源键弹出菜单后，`uiautomator dump` 确认
+  `android:id/icon` 的 `focused="true"` 会随遥控器方向键在三个图标间移动；但截图显示无任何
+  视觉变化（切换前后截图 SHA-256 相同）——根因是 `QsInCompose` 的 `backgroundTintList`
+  覆盖了 focused 背景色，build18 已加入白色圆形 + 深色图标 + 加粗+放大的显式高亮。
 
 ## 待验证 / 未完成
 
