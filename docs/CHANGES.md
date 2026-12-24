@@ -48,10 +48,17 @@
 
 | 位置 | 修改 |
 |---|---|
-| `patches/device_rockchip_common.patch` (`mkimage.sh`, `mkimage_ab.sh`) | 打包 `misc.img` 时优先使用全零的 `rkst/Image/misc_data.img`（没有才回退 `misc.img`），不再带 BCB |
 | `patches/bootable_recovery.patch` (`recovery_utils/roots.cpp`) | 禁用 metadata 加密分区的 `wipe_block_device`(`BLKSECDISCARD`) 分支，直接走 `make_f2fs`；`/frp` 用普通写循环清零；`make_f2fs` 增加 `-t 0` 关闭 trim |
 | `patches/system_extras.patch` (`ext4_utils/wipe.cpp`) | `wipe_block_device()` 改为普通写零清掉文件系统头，不再调用 `BLKSECDISCARD`/`BLKDISCARD` |
 | `patches/external_f2fs-tools.patch` (`lib/libf2fs.c`) | 默认 `c.trim = 0`，覆盖 vold / recovery 里的所有 `make_f2fs` 调用路径 |
+
+> **关于首次开机清空数据**：`device/rockchip/common/mkimage.sh`/`mkimage_ab.sh` 保持打包原厂
+> `rkst/Image/misc.img`（内含 `boot-recovery` + `recovery\n--wipe_all`），因此整包刷机后第一次
+> 开机进入 recovery 自动执行 `--wipe_all`（格式化 `/data`、清零 `/frp`、清 BCB 后重启进入
+> Android），即"刷机后恢复出厂"。build15 及之前曾改为全零 `misc_data.img` 以避免 wipe 卡死；
+> 在 recovery/f2fs 修复完成后，build16 已改回原厂 `misc.img`（已实测：recovery 约 35 秒完成
+> wipe 并正常重启，`misc` BCB 清空、无第三方应用残留）。
+> 若刷机后想**保留数据**，可用 `upgrade_tool`/RKDevTool 的跳过 misc 或只刷 system/product 等分区。
 
 ---
 
@@ -167,15 +174,19 @@ U-Boot 会把 `logo.bmp`/`logo_kernel.bmp` 以及选定的显示模式（`video,
 
 **修改**：
 
-* `overlay/device/rockchip/rk3576/rk3576_newbeepi_a7_tv/bootanimation.zip`（新，20.5 MB）：
+* `overlay/device/rockchip/rk3576/rk3576_newbeepi_a7_tv/bootanimation.zip`（新，约 6.9 MB）：
   * canvas `1920 1080 60`；
   * `part0`：1920x1080 黑底 + `logo_kernel.bmp` 原尺寸居中（1672x941 @ (124,69)），
-    与内核 logo 像素级一致；`c 1 60 part0` 停留约 1 秒；
-  * `part1`：16 帧交叉淡入到原厂点状动画的稳态首帧（放大到 1600x421 居中）；
-  * `part2/part3/part4`：原厂动画放大到 1600x421 居中（去掉原本的黑屏淡入段）。
+    与内核 logo 像素级一致；`c 1 45 part0` 停留约 0.75 秒；
+  * `part1`：15 帧把 logo 淡出到黑（平滑过渡，不再突兀黑闪）；
+  * `part2..part5`：原厂动画帧 **保持原始 543x143 尺寸居中显示（不放大）**，
+    内容与原厂 `bootanimation.zip` 的 part1..part4 一一对应。
 * `patches/device_rockchip_common.patch` (`device.mk`)：atv 分支的 bootanimation
   改为 `device/rockchip/rk3576/rk3576_newbeepi_a7_tv/bootanimation.zip`。
 * 生成脚本：`scripts/make_bootanimation.py`。
+
+> build14 曾把原厂 543x143 点状动画放大到 1600x421，用户反馈图标太大，build16 已恢复原始尺寸
+> （只保留"首帧等于内核 logo + 淡出"的无缝部分）。
 
 **未修改/待办**：
 
@@ -220,7 +231,29 @@ U-Boot 会把 `logo.bmp`/`logo_kernel.bmp` 以及选定的显示模式（`video,
   `scripts/make_allapps_icon.py` 生成（`res/mipmap-xxxhdpi/ic_launcher.png`、
   `res/drawable-xhdpi/banner.png`）。
 
-## 14. 已知限制
+## 14. 分辨率（4K 输出 / 设置分辨率）
+
+**问题**：4K 显示器上只能输出 1080p，Android TV 设置里也没有/无法切换分辨率。
+
+**原因**：Rockchip HWC（`drmhwc2`）默认 `vendor.hwc.enable_display_configs=false`，
+`DrmDisplay::GetDisplayConfigs()` 只向上层（SurfaceFlinger/DisplayManager）上报当前 1 个 mode，
+所以 `TvSettings → 分辨率` 列表只有一个 1920x1080（内核 DRM 实际有 32 个模式，含 4K/2K 等）。
+
+**修改**：两个产品 mk 都增加：
+```
+PRODUCT_PROPERTY_OVERRIDES += vendor.hwc.enable_display_configs=true
+```
+（`rk3576_newbeepi_a7_tv.mk` / `rk3576_newbeepi_a7.mk`）
+
+**实测验证**（build15 设备上临时 `setprop` + 重启 hwcomposer 验证）：
+* `dumpsys display` / `SurfaceFlinger` 立即列出全部模式：`3840x2160@60.02/59.94/50/30/29.97/25/24/23.976`、
+  `2560x1440@144/59.95`、`1920x1080@144/60/59.94/50`、`1280x720@...` 等；
+* TvSettings 的"分辨率"界面（`ResolutionSelectionFragment`）使用 `DisplayManager.setGlobalUserPreferredDisplayMode()`
+  切换（必须匹配精确刷新率，如 `60.024754` / `59.9401`）；
+* 用 `cmd display set-user-preferred-display-mode 3840 2160 60.024754 0 true` 验证：
+  `activeMode` 变为 `3840x2160@60.02`，同时系统保留 `Override size: 1920x1080`（逻辑 UI 仍为 1080p 缩放，不会变大）。
+
+## 15. 已知限制
 
 * 板卡无麦克风（ALSA 仅 `rockchip-hdmi`，录音返回 `-ENOSYS`），Google 助理只能文字交互；
   要语音需外接 USB 麦克风（先切 USB Host 模式，内核已启用 `CONFIG_SND_USB_AUDIO=y`）

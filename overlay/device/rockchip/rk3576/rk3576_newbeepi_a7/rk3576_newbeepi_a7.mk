@@ -52,6 +52,9 @@ PRODUCT_PROPERTY_OVERRIDES += persist.bt.power.down=true
 PRODUCT_PROPERTY_OVERRIDES += vendor.hwc.device.primary=HDMI-A
 PRODUCT_PROPERTY_OVERRIDES += persist.vendor.bluetooth_port=/dev/ttyS7
 PRODUCT_PROPERTY_OVERRIDES += persist.vendor.usb_mode=device
+# Expose every EDID mode (4K/1440p/1080p/...) to SurfaceFlinger so the
+# Android TV resolution picker can switch modes.
+PRODUCT_PROPERTY_OVERRIDES += vendor.hwc.enable_display_configs=true
 
 # Default language/region and timezone
 PRODUCT_LOCALES := zh_CN en_US

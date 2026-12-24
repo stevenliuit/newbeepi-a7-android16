@@ -11,40 +11,6 @@ index 5443f98..3105b95 100644
  
    $(call inherit-product, device/rockchip/common/modules/rockchip_apps_box.mk)
  
-diff --git a/mkimage.sh b/mkimage.sh
-index 51687c3..7c71a26 100755
---- a/mkimage.sh
-+++ b/mkimage.sh
-@@ -131,7 +131,11 @@ else
- fi
- 
- echo -n "create misc.img.... "
--cp -a rkst/Image/misc.img $IMAGE_PATH/misc.img
-+if [ -f rkst/Image/misc_data.img ]; then
-+    cp -a rkst/Image/misc_data.img $IMAGE_PATH/misc.img
-+else
-+    cp -a rkst/Image/misc.img $IMAGE_PATH/misc.img
-+fi
- cp -a rkst/Image/pcba_small_misc.img $IMAGE_PATH/pcba_small_misc.img
- cp -a rkst/Image/pcba_whole_misc.img $IMAGE_PATH/pcba_whole_misc.img
- echo "done."
-diff --git a/mkimage_ab.sh b/mkimage_ab.sh
-index 47ab7f9..0365274 100755
---- a/mkimage_ab.sh
-+++ b/mkimage_ab.sh
-@@ -143,7 +143,11 @@ if [ "$PRODUCT_USE_DYNAMIC_PARTITIONS" = "true" ]; then
- fi
- 
- echo -n "create misc.img.... "
--cp -a rkst/Image/misc.img $IMAGE_PATH/misc.img
-+if [ -f rkst/Image/misc_data.img ]; then
-+    cp -a rkst/Image/misc_data.img $IMAGE_PATH/misc.img
-+else
-+    cp -a rkst/Image/misc.img $IMAGE_PATH/misc.img
-+fi
- cp -a rkst/Image/pcba_small_misc.img $IMAGE_PATH/pcba_small_misc.img
- cp -a rkst/Image/pcba_whole_misc.img $IMAGE_PATH/pcba_whole_misc.img
- echo "done."
 diff --git a/modules/android_sepolicy.mk b/modules/android_sepolicy.mk
 index 316499a..a1fde81 100644
 --- a/modules/android_sepolicy.mk

@@ -26,6 +26,17 @@
   `logo_kernel.bmp`；SurfaceFlinger 约 5.2 s 启动、bootanim 约 5.5 s 接管显示；
   屏幕模式 1920x1080 与 logo 一致（黑闪来自原厂 bootanimation，见 CHANGES 第 11 节）。
 
+## build16 相关实测
+
+* **首次开机擦除数据**：向 `misc` 写入 `boot-recovery` + `recovery --wipe_all` 后 `adb reboot`，
+  实测 6 s 进入 recovery，约 35 s 完成 `/data` 重新格式化（make_f2fs -t 0，无 trim 卡死）、
+  清零 `/frp`、清 BCB，然后自动重启进 Android，`pm list packages -3` 为空、`misc` 已清零。
+  build16 起 `mkimage.sh` 打包原厂 `rkst/Image/misc.img`（含该 BCB），**整包刷机后第一次开机即恢复出厂**。
+* **4K 分辨率**：`vendor.hwc.enable_display_configs=true` + 重启 hwcomposer 后
+  `dumpsys display` 列出 3840x2160@60.02 等全部模式；`set-user-preferred-display-mode 3840 2160 60.024754 0 true`
+  成功将 `activeMode` 切到 `3840x2160@60.02`（逻辑 UI 保持 `Override size: 1920x1080`）。
+* **开机动画**：build16 恢复原厂动画帧的原始 543x143 尺寸（不再放大），首帧仍为内核 logo 并淡出。
+
 ## build15 新增（已单测 / 待刷机确认）
 
 * `NewBeePiAllApps`（`com.newbeepi.allapps`）：单独 `adb install` 后启动正常，界面显示

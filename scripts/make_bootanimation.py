@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Build a seamless Android TV bootanimation for the NewBeePi A7.
+"""Build the NewBeePi A7 TV bootanimation.
 
-Background (see docs/fixes/boot-logo-bootanimation.md):
-  * U-Boot / kernel show logo.bmp / logo_kernel.bmp (1672x941) centered on a 1920x1080
-    screen and never change the HDMI mode, so the static logo is seamless up to the point
-    where SurfaceFlinger takes over the display.
-  * Rockchip's stock bootanimation.zip has 543x143 frames whose first part is a black frame
-    followed by a fade-in from black, so the screen goes black right after the logo and the
-    tiny animation is drawn unscaled in the middle of a 1080p panel.
+Design (build16, after user feedback on build14):
+  * part0 holds the kernel logo frame untouched (1920x1080, logo_kernel.bmp 1672x941 centered)
+    so SurfaceFlinger's first frame continues the kernel logo instead of flashing black.
+  * part1 fades that logo out to black (15 frames, 0.25 s).
+  * part2..part5 are the **stock Rockchip animation frames at their original 543x143 size**,
+    centered on the 1920x1080 screen (no upscaling, exactly like the original bootanimation).
 
-This script generates a 1920x1080 animation whose first part is pixel-identical to the kernel
-logo (same position/size), then cross-fades into the stock dot animation (upscaled and
-centered), so SurfaceFlinger's first frame continues the kernel logo instead of flashing black.
+Usage:
+  make_bootanimation.py --logo kernel-6.12/logo_kernel.bmp \
+      --stock device/rockchip/common/bootanimation.zip \
+      --out device/rockchip/rk3576/rk3576_newbeepi_a7_tv/bootanimation.zip
 """
 import argparse
 import os
@@ -24,8 +24,7 @@ from PIL import Image
 W, H, FPS = 1920, 1080, 60
 LOGO_SIZE = (1672, 941)
 LOGO_POS = ((W - LOGO_SIZE[0]) // 2, (H - LOGO_SIZE[1]) // 2)  # (124, 69)
-ANIM_SCALE = 1600.0 / 543.0
-TRANSITION_FRAMES = 16
+FADE_FRAMES = 15
 
 
 def load_logo_frame(logo_bmp):
@@ -37,12 +36,10 @@ def load_logo_frame(logo_bmp):
     return bg
 
 
-def make_frame(img):
-    """Return a 1920x1080 RGB frame with black background and the scaled stock frame centered."""
+def center_original(img):
+    """Composite a stock 543x143 frame at its native size in the centre of 1920x1080."""
     rgb = img.convert("RGBA")
-    w = int(round(rgb.size[0] * ANIM_SCALE))
-    h = int(round(rgb.size[1] * ANIM_SCALE))
-    rgb = rgb.resize((w, h), Image.LANCZOS)
+    w, h = rgb.size
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 255))
     canvas.paste(rgb, ((W - w) // 2, (H - h) // 2), rgb)
     return canvas.convert("RGB")
@@ -56,9 +53,9 @@ def save_png(img, path, palettize=True):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--logo", required=True, help="path to logo_kernel.bmp")
-    ap.add_argument("--stock", required=True, help="path to stock bootanimation.zip")
-    ap.add_argument("--out", required=True, help="output bootanimation.zip")
+    ap.add_argument("--logo", required=True)
+    ap.add_argument("--stock", required=True)
+    ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
     tmp = tempfile.mkdtemp(prefix="bootanim_")
@@ -66,49 +63,47 @@ def main():
         with zipfile.ZipFile(args.stock) as zf:
             zf.extractall(tmp)
 
-        stamp = sorted(f for f in os.listdir(os.path.join(tmp, "part2")) if f.endswith(".png"))
-        part2_first = Image.open(os.path.join(tmp, "part2", stamp[0]))
-
         out_dir = os.path.join(tmp, "out")
-        for part in ("part0", "part1", "part2", "part3", "part4"):
+        parts = ("part0", "part1", "part2", "part3", "part4", "part5")
+        for part in parts:
             os.makedirs(os.path.join(out_dir, part), exist_ok=True)
 
         logo = load_logo_frame(args.logo)
-        # part0: exactly what the kernel logo looks like on a 1080p screen (24-bit, no
-        # palette loss so it matches logo_kernel.bmp pixel for pixel)
+        # part0: kernel logo frame (24-bit so it matches logo_kernel.bmp pixel for pixel)
         save_png(logo, os.path.join(out_dir, "part0", "0000.png"), palettize=False)
 
-        # part1: cross-fade from the logo to the first steady frame of the stock loop
-        steady = make_frame(part2_first)
-        for i in range(TRANSITION_FRAMES):
-            alpha = (i + 1) / float(TRANSITION_FRAMES)
-            frame = Image.blend(logo, steady, alpha)
-            save_png(frame, os.path.join(out_dir, "part1", "%04d.png" % i))
+        # part1: fade the logo out to black
+        black = Image.new("RGB", (W, H), (0, 0, 0))
+        for i in range(FADE_FRAMES):
+            alpha = (i + 1) / float(FADE_FRAMES)
+            save_png(Image.blend(logo, black, alpha),
+                     os.path.join(out_dir, "part1", "%04d.png" % i))
 
-        # part2/part3/part4: stock frames upscaled + centered on 1920x1080
-        for part in ("part2", "part3", "part4"):
-            src_dir = os.path.join(tmp, part)
+        # part2..part5: stock parts part1..part4, original size, centred
+        for src_part, dst_part in (("part1", "part2"), ("part2", "part3"),
+                                   ("part3", "part4"), ("part4", "part5")):
+            src_dir = os.path.join(tmp, src_part)
             files = sorted(f for f in os.listdir(src_dir) if f.endswith(".png"))
             for i, name in enumerate(files):
-                save_png(make_frame(Image.open(os.path.join(src_dir, name))),
-                         os.path.join(out_dir, part, "%04d.png" % i))
+                save_png(center_original(Image.open(os.path.join(src_dir, name))),
+                         os.path.join(out_dir, dst_part, "%04d.png" % i))
 
         desc = (
             "%d %d %d\n"
-            "c 1 60 part0\n"
+            "c 1 45 part0\n"
             "p 1 0 part1\n"
-            "c 0 0 part2\n"
-            "c 1 64 part3\n"
-            "c 1 15 part4\n" % (W, H, FPS)
+            "c 1 0 part2\n"
+            "c 0 0 part3\n"
+            "c 1 64 part4\n"
+            "c 1 15 part5\n" % (W, H, FPS)
         )
         with open(os.path.join(out_dir, "desc.txt"), "w") as fh:
             fh.write(desc)
 
-        # bootanimation requires PNG frames to be STORED (not deflated)
         tmp_zip = args.out + ".tmp"
         with zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_STORED) as zf:
             zf.write(os.path.join(out_dir, "desc.txt"), "desc.txt")
-            for part in ("part0", "part1", "part2", "part3", "part4"):
+            for part in parts:
                 d = os.path.join(out_dir, part)
                 for name in sorted(os.listdir(d)):
                     zf.write(os.path.join(d, name), "%s/%s" % (part, name))
