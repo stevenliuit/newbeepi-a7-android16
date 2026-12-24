@@ -3,6 +3,7 @@ device/google/atv	device_google_atv.patch
 device/rockchip/common	device_rockchip_common.patch
 external/f2fs-tools	external_f2fs-tools.patch
 frameworks/base	frameworks_base.patch
+frameworks/native	frameworks_native.patch
 hardware/aic	hardware_aic.patch
 hardware/rockchip/usb/usb	hardware_rockchip_usb_usb.patch
 kernel-6.12	kernel-6.12.patch

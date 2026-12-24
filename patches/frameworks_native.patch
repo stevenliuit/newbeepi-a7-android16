@@ -1,0 +1,60 @@
+diff --git a/services/inputflinger/PointerChoreographer.cpp b/services/inputflinger/PointerChoreographer.cpp
+index 848140c..d5670e0 100644
+--- a/services/inputflinger/PointerChoreographer.cpp
++++ b/services/inputflinger/PointerChoreographer.cpp
+@@ -99,6 +99,18 @@ int dpToPx(float dp, int dpi) {
+     return static_cast<int>((dp * dpi) / static_cast<float>(ACONFIGURATION_DENSITY_MEDIUM));
+ }
+ 
++// NewBeePi A7 TV: a Bluetooth remote with a HID mouse collection is present at boot.
++// Don't let its mere connection (or a report-only event) pop up the mouse pointer;
++// on TV only show the cursor for real pointer motion or a mouse button press.
++bool isTvProduct() {
++    static const bool sIsTv = [] {
++        char characteristics[PROPERTY_VALUE_MAX] = {0};
++        property_get("ro.build.characteristics", characteristics, "");
++        return strstr(characteristics, "tv") != nullptr;
++    }();
++    return sIsTv;
++}
++
+ } // namespace
+ 
+ // --- PointerChoreographer ---
+@@ -245,6 +257,7 @@ NotifyMotionArgs PointerChoreographer::processMouseEventLocked(const NotifyMotio
+     auto [displayId, pc] = ensureMouseControllerLocked(args.displayId);
+     NotifyMotionArgs newArgs(args);
+     newArgs.displayId = displayId;
++    const vec2 positionBefore = pc.getPosition();
+ 
+     if (MotionEvent::isValidCursorPosition(args.xCursorPosition, args.yCursorPosition)) {
+         // This is an absolute mouse device that knows about the location of the cursor on the
+@@ -290,7 +303,15 @@ NotifyMotionArgs PointerChoreographer::processMouseEventLocked(const NotifyMotio
+     //-------------
+ 
+     // Note displayId may have changed if the cursor moved to a different display
+-    if (canUnfadeOnDisplay(newArgs.displayId)) {
++    // NewBeePi A7 TV: only show the pointer on real motion or a mouse button press;
++    // a spurious/report-only event from a BT remote must not pop the cursor at boot.
++    const vec2 positionAfter = pc.getPosition();
++    const bool pointerMoved = positionBefore.x != positionAfter.x
++            || positionBefore.y != positionAfter.y;
++    const bool buttonPress = args.action == AMOTION_EVENT_ACTION_DOWN
++            || args.action == AMOTION_EVENT_ACTION_BUTTON_PRESS;
++    if (canUnfadeOnDisplay(newArgs.displayId)
++            && (!isTvProduct() || pointerMoved || buttonPress)) {
+         pc.unfade(PointerControllerInterface::Transition::IMMEDIATE);
+     }
+     return newArgs;
+@@ -831,7 +852,10 @@ PointerChoreographer::PointerDisplayChange PointerChoreographer::updatePointerCo
+             }
+ 
+             mMouseDevices.emplace(info.getId());
+-            if ((!isKnownMouse || isNewMousePointer) && canUnfadeOnDisplay(displayId)) {
++            // NewBeePi A7 TV: don't pop the mouse cursor just because a mouse-capable
++            // device (e.g. the BT remote) connected; wait for real motion/click.
++            if (!isTvProduct() && (!isKnownMouse || isNewMousePointer)
++                    && canUnfadeOnDisplay(displayId)) {
+                 mousePointerIt->second->unfade(PointerControllerInterface::Transition::IMMEDIATE);
+             }
+         }

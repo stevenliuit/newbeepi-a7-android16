@@ -48,10 +48,20 @@
 * 待机/蓝牙唤醒：短按电源键实测进入 `Asleep`，WiFi early suspend，蓝牙保持 ON
   （`dumpsys bluetooth_manager` 仍为 `state: ON`）；待机下蓝牙遥控按键唤醒需用实际遥控器确认。
 
+## build17 相关修改（待刷机确认）
+
+* **开机鼠标指针**：`PointerChoreographer.cpp` 对 TV 产品（`ro.build.characteristics` 含 `tv`）
+  禁止输入设备接入时自动显示指针，且仅指针实际移动或鼠标按下才显示；遥控器蓝牙开机自动连接
+  不应再弹出光标，真实鼠标移动/点击仍正常显示。
+* **长按电源菜单遥控选择**：`GlobalActionsDialogLite.java` TV 分支只让操作图标持有焦点
+  （`focusableInTouchMode=true`），窗口 attach 后自动聚焦第一个操作，方向键/确定键可移动并执行；
+  无焦点时 `dispatchKeyEvent()` 兜底聚焦/确定。
+
 ## 待验证 / 未完成
 
-* build14 无缝 bootanimation（已改源码，未编译/未刷机验证）。
-* recovery `--wipe_all` 恢复出厂端到端复测（修复已入 recovery 镜像，因板上仍有旧数据/应用，
-  恢复出厂会清 `/data`，按需执行）。
+* build16：整包刷机后首次开机自动清 `/data` 的端到端复测（板上已验证 recovery `--wipe_all` 约 35 秒完成）。
+* build16：TvSettings → 分辨率界面实际切换 4K 并重启后保持。
+* build17：开机无鼠标指针；长按电源键菜单可用遥控器方向键选择并执行关机/重启/待机。
+* 待机下蓝牙遥控按键唤醒需用实际遥控器确认。
 * 电视端 Google 助理语音输入（缺麦克风硬件）。
-* 平板固件实机回归（build 时间 20261223-161955）。
+* 平板固件实机回归（build 时间 20261223-161955；平板源码已含 4K 分辨率属性，尚未重编）。

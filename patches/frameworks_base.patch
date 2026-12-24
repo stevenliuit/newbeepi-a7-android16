@@ -1,3 +1,128 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
+index a0dec6a09..2214be7c0 100644
+--- a/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
++++ b/packages/SystemUI/src/com/android/systemui/globalactions/GlobalActionsDialogLite.java
+@@ -78,6 +78,7 @@ import android.view.ContextThemeWrapper;
+ import android.view.Display;
+ import android.view.GestureDetector;
+ import android.view.IWindowManager;
++import android.view.KeyEvent;
+ import android.view.LayoutInflater;
+ import android.view.MotionEvent;
+ import android.view.Surface;
+@@ -1675,6 +1676,12 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+             if (action instanceof LongPressAction) {
+                 view.setOnLongClickListener(v -> onLongClickItem(position));
+             }
++            if (isTv()) {
++                // Only the action icon inside GlobalActionsItem should take D-pad focus; the
++                // wrapper is clickable (hence auto-focusable) and would otherwise become an
++                // invisible focus target without the icon's focus highlight.
++                view.setFocusable(false);
++            }
+             return view;
+         }
+ 
+@@ -2046,6 +2053,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+             mIconView.setImageDrawable(getIcon(context));
+             mIconView.setScaleType(ScaleType.CENTER_CROP);
+             if (isTv()) {
++                mIconView.setFocusableInTouchMode(true);
+                 mIconView.setFocusable(true);
+                 mIconView.setClickable(true);
+                 mIconView.setBackground(mContext.getDrawable(
+@@ -2726,11 +2734,78 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+             return com.android.systemui.res.R.layout.global_actions_grid_lite;
+         }
+ 
++        private boolean isTvUi() {
++            return mContext.getPackageManager()
++                    .hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK);
++        }
++
++        private ViewGroup getActionsListView() {
++            View list = mGlobalActionsLayout == null ? null
++                    : mGlobalActionsLayout.findViewById(android.R.id.list);
++            return list instanceof ViewGroup ? (ViewGroup) list : null;
++        }
++
++        private View findFirstFocusableAction(View view) {
++            if (view == null || view.getVisibility() != View.VISIBLE) {
++                return null;
++            }
++            if (view.isFocusable() || view.isFocusableInTouchMode()) {
++                return view;
++            }
++            if (view instanceof ViewGroup) {
++                ViewGroup group = (ViewGroup) view;
++                for (int i = 0; i < group.getChildCount(); i++) {
++                    View result = findFirstFocusableAction(group.getChildAt(i));
++                    if (result != null) {
++                        return result;
++                    }
++                }
++            }
++            return null;
++        }
++
++        private void focusFirstAction() {
++            View first = findFirstFocusableAction(getActionsListView());
++            if (first != null) {
++                first.requestFocus();
++            }
++        }
++
++        @Override
++        public boolean dispatchKeyEvent(KeyEvent event) {
++            if (isTvUi() && event.getAction() == KeyEvent.ACTION_DOWN) {
++                final int keyCode = event.getKeyCode();
++                final boolean isDpad = keyCode == KeyEvent.KEYCODE_DPAD_UP
++                        || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
++                        || keyCode == KeyEvent.KEYCODE_DPAD_LEFT
++                        || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
++                final boolean isSelect = keyCode == KeyEvent.KEYCODE_DPAD_CENTER
++                        || keyCode == KeyEvent.KEYCODE_ENTER
++                        || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER;
++                if ((isDpad || isSelect) && getCurrentFocus() == null) {
++                    View first = findFirstFocusableAction(getActionsListView());
++                    if (first != null) {
++                        first.requestFocus();
++                        if (isSelect) {
++                            first.performClick();
++                        }
++                        return true;
++                    }
++                }
++            }
++            return super.dispatchKeyEvent(event);
++        }
++
+         protected void initializeLayout() {
+             setContentView(getLayoutResource());
+             fixNavBarClipping();
+ 
+             mGlobalActionsLayout = findViewById(com.android.systemui.res.R.id.global_actions_view);
++            if (isTvUi()) {
++                // GlobalActionsLayoutLite is clickable (and therefore auto-focusable) to swallow
++                // outside touches; on TV don't let it steal D-pad focus from the action icons.
++                mGlobalActionsLayout.setFocusable(false);
++            }
+             mGlobalActionsLayout.setListViewAccessibilityDelegate(new View.AccessibilityDelegate() {
+                 @Override
+                 public boolean dispatchPopulateAccessibilityEvent(
+@@ -2832,6 +2907,12 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
+         @Override
+         protected void start() {
+             mGlobalActionsLayout.updateList();
++            if (isTvUi()) {
++                // updateList() runs before the dialog window is attached, so the focus request
++                // during item creation is dropped. Request focus again once the window is laid
++                // out so the remote D-pad has a focused action to start from.
++                mGlobalActionsLayout.post(this::focusFirstAction);
++            }
+             mLightBarController.setGlobalActionsVisible(true);
+ 
+             if (mBackgroundDrawable instanceof ScrimDrawable) {
 diff --git a/services/core/java/com/android/server/am/BroadcastController.java b/services/core/java/com/android/server/am/BroadcastController.java
 index c59d710a4..8c2c7ac77 100644
 --- a/services/core/java/com/android/server/am/BroadcastController.java

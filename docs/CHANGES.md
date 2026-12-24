@@ -253,10 +253,41 @@ PRODUCT_PROPERTY_OVERRIDES += vendor.hwc.enable_display_configs=true
 * 用 `cmd display set-user-preferred-display-mode 3840 2160 60.024754 0 true` 验证：
   `activeMode` 变为 `3840x2160@60.02`，同时系统保留 `Override size: 1920x1080`（逻辑 UI 仍为 1080p 缩放，不会变大）。
 
-## 15. 已知限制
+## 15. TV 开机鼠标指针 / 长按电源菜单遥控选择（build17）
+
+**问题**：
+1. 开机后屏幕上仍会出现鼠标指针（约 15 秒才自动淡出）。
+2. 长按电源键弹出"关机 / 重启 / 待机"菜单后，遥控器方向键和确定键无法选择。
+
+**原因**：
+1. 蓝牙遥控器（YYKQ）的 HID 同时带 MOUSE collection。Android
+   `PointerChoreographer` 在输入设备接入/变化时（`updatePointerControllersLocked()`）
+   对 mouse/touchpad 设备无条件 `unfade()` 鼠标指针，遥控器开机自动连上蓝牙后指针就被显示；
+   另外 `processMouseEventLocked()` 对任意鼠标事件（包括位移为 0 的报告）也都会 `unfade()`。
+2. `GlobalActionsDialogLite` 的 TV 分支只把图标 `ImageView` 设为 focusable，但：
+   * `GlobalActionsLayoutLite` 构造时为拦截外部点击设置了 `OnClickListener`（clickable → 自动 focusable）；
+   * `MyAdapter.getView()` 给 `GlobalActionsItem` 整行也设置了 `OnClickListener`（同样自动 focusable）；
+   * 图标在 `updateList()` 中创建时对话框窗口尚未 attach，`requestFocus()` 丢失；
+     窗口显示后焦点被外层 clickable 布局/行抢占，遥控器方向键/确定键落不到图标上。
+
+**修改**：
+* `patches/frameworks_native.patch`（`frameworks/native` `services/inputflinger/PointerChoreographer.cpp`）：
+  TV 产品（`ro.build.characteristics` 含 `tv`）不再在鼠标设备接入时自动 `unfade` 指针；
+  并且只有指针实际移动或鼠标按下（`ACTION_DOWN` / `BUTTON_PRESS`）才 `unfade`。
+  平板保持原行为；TV 上真正移动鼠标/点击仍会正常显示光标。
+* `patches/frameworks_base.patch`（`GlobalActionsDialogLite.java`）：
+  * TV 下取消 `GlobalActionsLayoutLite` 外层布局和 `GlobalActionsItem` 行容器的自动焦点；
+  * 仅让图标 `ImageView` 获得焦点（同时 `focusableInTouchMode=true`，触屏模式也可用）；
+  * `ActionsDialogLite.start()` 更新列表后 `post(focusFirstAction)`，等窗口 attach 后聚焦第一个操作；
+  * `ActionsDialogLite.dispatchKeyEvent()` 兜底：无焦点时收到方向键/确定键自动聚焦第一个操作，
+    确定键直接执行点击。
+* `patches/series` 新增 `frameworks/native	frameworks_native.patch`。
+
+## 16. 已知限制
 
 * 板卡无麦克风（ALSA 仅 `rockchip-hdmi`，录音返回 `-ENOSYS`），Google 助理只能文字交互；
   要语音需外接 USB 麦克风（先切 USB Host 模式，内核已启用 `CONFIG_SND_USB_AUDIO=y`）
   或蓝牙带麦设备。
 * 设备未通过 Google 认证，Play 商店会提示"设备未认证"。
-* 整包刷机不擦 `/data`，旧应用和设置会保留；恢复出厂 / 擦除 userdata 才会回到默认设置。
+* build16 起整包刷机首次开机自动清空 `/data`（原厂 `misc.img` 带 `--wipe_all`）；
+  若需保留数据请使用工具跳过 `misc` 分区或只刷部分分区。
